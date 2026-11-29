@@ -201,6 +201,7 @@ type PaymentService struct {
 	groupRepo                GroupRepository
 	resumeService            *PaymentResumeService
 	affiliateService         *AffiliateService
+	campaignService          *CampaignService
 	notificationEmailService *NotificationEmailService
 }
 

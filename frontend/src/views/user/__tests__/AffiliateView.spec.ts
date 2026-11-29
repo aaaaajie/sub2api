@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AffiliateView from '../AffiliateView.vue'
 
-const { copyToClipboard, getAffiliateDetail } = vi.hoisted(() => ({
+const { copyToClipboard, getAffiliateDetail, getUserCampaigns } = vi.hoisted(() => ({
   copyToClipboard: vi.fn(),
   getAffiliateDetail: vi.fn(),
+  getUserCampaigns: vi.fn(),
 }))
 
 vi.mock('@/api/user', () => ({
@@ -13,6 +14,10 @@ vi.mock('@/api/user', () => ({
     getAffiliateDetail,
     transferAffiliateQuota: vi.fn(),
   },
+}))
+
+vi.mock('@/api/campaigns', () => ({
+  campaignsAPI: { user: getUserCampaigns },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -48,6 +53,7 @@ describe('AffiliateView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     copyToClipboard.mockResolvedValue(true)
+    getUserCampaigns.mockResolvedValue({ campaign: null, rewards: [] })
     getAffiliateDetail.mockResolvedValue({
       user_id: 1,
       aff_code: affiliateCode,
@@ -112,5 +118,33 @@ describe('AffiliateView', () => {
       `${window.location.origin}/register?aff=${encodeURIComponent(affiliateCode)}`,
       'affiliate.linkCopied',
     )
+  })
+
+  it('shows a personal deadline and previous reward after enrollment closes', async () => {
+    getUserCampaigns.mockResolvedValue({
+      campaign: null,
+      eligible_campaign: { id: 1, name: 'Referral campaign', type: 'first_invite_recharge' },
+      eligible_until: '2026-12-15T16:30:00Z',
+      rewards: [{
+        id: 1,
+        campaign_name: 'Earlier campaign',
+        role: 'inviter',
+        amount_usd: 0.3,
+        recovered_usd: 0.2,
+        status: 'recovery_shortfall',
+        credited_at: '2026-12-01T00:00:00Z',
+      }],
+    })
+    const wrapper = mount(AffiliateView, {
+      global: { stubs: { AppLayout: { template: '<main><slot /></main>' }, Icon: true } },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Referral campaign')
+    expect(wrapper.text()).toContain('campaigns.personalDeadline')
+    expect(wrapper.text()).toContain('campaigns.rules.first_invite_recharge.personalSummary')
+    expect(wrapper.text()).toContain('Earlier campaign')
+    expect(wrapper.text()).toContain('campaigns.rewardStatuses.recovery_shortfall')
+    expect(wrapper.text()).toContain('affiliate.copyLink')
   })
 })

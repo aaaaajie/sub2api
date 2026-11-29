@@ -304,6 +304,28 @@ func (s *PaymentService) invalidateRefundBalanceCache(ctx context.Context, userI
 	s.redeemService.invalidateRedeemCaches(ctx, userID, &RedeemCode{Type: RedeemTypeBalance})
 }
 
+func (s *PaymentService) recoverCampaignRefunds(ctx context.Context, orderID int64, limit int) {
+	if s.campaignService == nil {
+		return
+	}
+	recipients, err := s.campaignService.RecoverRefunds(ctx, orderID, limit)
+	for _, userID := range recipients {
+		s.invalidateRefundBalanceCache(context.WithoutCancel(ctx), userID)
+	}
+	if err != nil {
+		slog.Error("recover campaign rewards after refund", "orderID", orderID, "error", err)
+	}
+}
+
+func (s *PaymentService) recoverCampaignRefund(ctx context.Context, p *RefundPlan) {
+	if s.campaignService == nil || p.Order.OrderType != payment.OrderTypeBalance {
+		return
+	}
+	recoveryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	s.recoverCampaignRefunds(recoveryCtx, p.OrderID, 1)
+}
+
 func (s *PaymentService) ExecuteRefund(ctx context.Context, p *RefundPlan) (*RefundResult, error) {
 	c, err := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusIn(OrderStatusCompleted, OrderStatusRefundRequested, OrderStatusRefundFailed)).SetStatus(OrderStatusRefunding).Save(ctx)
 	if err != nil {
@@ -524,6 +546,7 @@ func (s *PaymentService) finalizePendingRefundSuccess(ctx context.Context, p *Re
 	if !p.deductionHeld && p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		s.invalidateRefundBalanceCache(ctx, p.Order.UserID)
 	}
+	s.recoverCampaignRefund(ctx, p)
 	return result, nil
 }
 
@@ -763,17 +786,20 @@ func (s *PaymentService) handleGwFail(ctx context.Context, p *RefundPlan, gErr e
 }
 
 func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*RefundResult, error) {
-	fs := OrderStatusRefunded
-	if p.RefundAmount < p.Order.Amount {
-		fs = OrderStatusPartiallyRefunded
-	}
-	now := time.Now()
-	_, err := s.entClient.PaymentOrder.UpdateOneID(p.OrderID).SetStatus(fs).SetRefundAmount(p.RefundAmount).SetRefundReason(p.Reason).SetRefundAt(now).SetForceRefund(p.Force).Save(ctx)
+	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("mark refund: %w", err)
+		return nil, fmt.Errorf("begin refund finalization: %w", err)
 	}
-	s.writeAuditLog(ctx, p.OrderID, "REFUND_SUCCESS", "admin", map[string]any{"refundAmount": p.RefundAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
-	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
+	defer func() { _ = tx.Rollback() }()
+	result, err := s.markRefundOkTx(dbent.NewTxContext(ctx, tx), tx.Client(), p)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit refund finalization: %w", err)
+	}
+	s.recoverCampaignRefund(ctx, p)
+	return result, nil
 }
 
 func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Client, p *RefundPlan) (*RefundResult, error) {
@@ -785,6 +811,11 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 	_, err := client.PaymentOrder.UpdateOneID(p.OrderID).SetStatus(fs).SetRefundAmount(p.RefundAmount).SetRefundReason(p.Reason).SetRefundAt(now).SetForceRefund(p.Force).Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("mark refund: %w", err)
+	}
+	if s.campaignService != nil && p.Order.OrderType == payment.OrderTypeBalance {
+		if err := s.campaignService.QueueRefundRecovery(ctx, client, p.Order, p.GatewayAmount); err != nil {
+			return nil, fmt.Errorf("queue campaign reward recovery: %w", err)
+		}
 	}
 	detail, err := json.Marshal(map[string]any{"refundAmount": p.RefundAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
 	if err != nil {

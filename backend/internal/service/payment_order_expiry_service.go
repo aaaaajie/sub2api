@@ -16,8 +16,7 @@ const (
 	// paymentOrderExpiryLeaderLockKey gates the periodic reconcile + expiry sweep so
 	// that only one instance issues the upstream payment-provider calls per cycle.
 	paymentOrderExpiryLeaderLockKey = "payment:order:expiry:leader"
-	// paymentOrderExpiryLeaderLockTTL must exceed the combined reconcile + expiry
-	// timeouts (2 * expiryCheckTimeout) so the lock never expires mid-run.
+	// Leave enough time for reconciliation, campaign recovery and expiry.
 	paymentOrderExpiryLeaderLockTTL = 3 * time.Minute
 )
 
@@ -105,6 +104,10 @@ func (s *PaymentOrderExpiryService) runOnce() {
 	} else if recovered > 0 {
 		slog.Info("[PaymentOrderExpiry] reconciled paid orders", "count", recovered)
 	}
+
+	recoveryCtx, cancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
+	s.paymentSvc.recoverCampaignRefunds(recoveryCtx, 0, 100)
+	cancel()
 
 	expireCtx, cancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
 	defer cancel()

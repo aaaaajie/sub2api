@@ -177,19 +177,7 @@ func expectedNotificationProviderKey(registry *payment.Registry, orderPaymentTyp
 
 func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, tradeNo string, paid float64, pk string) error {
 	previousStatus := o.Status
-	now := time.Now()
-	grace := now.Add(-paymentGraceMinutes * time.Minute)
-	c, err := s.entClient.PaymentOrder.Update().Where(
-		paymentorder.IDEQ(o.ID),
-		paymentorder.Or(
-			paymentorder.StatusEQ(OrderStatusPending),
-			paymentorder.StatusEQ(OrderStatusCancelled),
-			paymentorder.And(
-				paymentorder.StatusEQ(OrderStatusExpired),
-				paymentorder.UpdatedAtGTE(grace),
-			),
-		),
-	).SetStatus(OrderStatusPaid).SetPayAmount(paid).SetPaymentTradeNo(tradeNo).SetPaidAt(now).ClearFailedAt().ClearFailedReason().Save(ctx)
+	c, err := s.persistConfirmedPayment(ctx, o, tradeNo, paid)
 	if err != nil {
 		return fmt.Errorf("update to PAID: %w", err)
 	}
@@ -212,6 +200,39 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 	}
 	s.writeAuditLog(ctx, o.ID, "ORDER_PAID", pk, map[string]any{"tradeNo": tradeNo, "paidAmount": paid})
 	return s.executeFulfillment(ctx, o.ID)
+}
+
+func (s *PaymentService) persistConfirmedPayment(ctx context.Context, o *dbent.PaymentOrder, tradeNo string, paid float64) (int, error) {
+	client := s.entClient
+	var tx *dbent.Tx
+	if s.campaignService != nil && o.OrderType == payment.OrderTypeBalance {
+		var err error
+		tx, err = client.Tx(ctx)
+		if err != nil {
+			return 0, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		client = tx.Client()
+		// Take the lock before choosing paid_at so that a later confirmed order
+		// cannot reach fulfillment before the user's first payment is visible.
+		if _, err := client.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('payment:confirmed:' || $1::text, 0))`, o.UserID); err != nil {
+			return 0, err
+		}
+	}
+	now := time.Now()
+	grace := now.Add(-paymentGraceMinutes * time.Minute)
+	updated, err := client.PaymentOrder.Update().Where(
+		paymentorder.IDEQ(o.ID),
+		paymentorder.Or(
+			paymentorder.StatusEQ(OrderStatusPending),
+			paymentorder.StatusEQ(OrderStatusCancelled),
+			paymentorder.And(paymentorder.StatusEQ(OrderStatusExpired), paymentorder.UpdatedAtGTE(grace)),
+		),
+	).SetStatus(OrderStatusPaid).SetPayAmount(paid).SetPaymentTradeNo(tradeNo).SetPaidAt(now).ClearFailedAt().ClearFailedReason().Save(ctx)
+	if err != nil || tx == nil {
+		return updated, err
+	}
+	return updated, tx.Commit()
 }
 
 func (s *PaymentService) alreadyProcessed(ctx context.Context, o *dbent.PaymentOrder) error {
@@ -461,12 +482,7 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 	if lease == nil {
 		return errors.New("missing payment fulfillment lease")
 	}
-	now := time.Now()
-	updated, err := s.entClient.PaymentOrder.Update().Where(
-		paymentorder.IDEQ(o.ID),
-		paymentorder.StatusEQ(OrderStatusRecharging),
-		paymentorder.UpdatedAtEQ(lease.version),
-	).SetStatus(OrderStatusCompleted).SetCompletedAt(now).Save(ctx)
+	updated, recipients, err := s.completePaymentOrder(ctx, o, lease)
 	if err != nil {
 		return fmt.Errorf("mark completed: %w", err)
 	}
@@ -477,6 +493,9 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 		}
 		return infraerrors.Conflict("CONFLICT", "fulfillment lease was lost before completion")
 	}
+	for _, userID := range recipients {
+		s.invalidateRefundBalanceCache(context.WithoutCancel(ctx), userID)
+	}
 	if !s.hasAuditLog(ctx, o.ID, auditAction) {
 		s.writeAuditLog(ctx, o.ID, auditAction, "system", map[string]any{
 			"rechargeCode":   o.RechargeCode,
@@ -486,6 +505,37 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 		s.dispatchPaymentFulfillmentNotification(o, auditAction)
 	}
 	return nil
+}
+
+func (s *PaymentService) completePaymentOrder(ctx context.Context, o *dbent.PaymentOrder, lease *paymentFulfillmentLease) (int, []int64, error) {
+	client := s.entClient
+	var tx *dbent.Tx
+	if s.campaignService != nil && o.OrderType == payment.OrderTypeBalance {
+		var err error
+		tx, err = client.Tx(ctx)
+		if err != nil {
+			return 0, nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		ctx = dbent.NewTxContext(ctx, tx)
+		client = tx.Client()
+	}
+	updated, err := client.PaymentOrder.Update().Where(
+		paymentorder.IDEQ(o.ID),
+		paymentorder.StatusEQ(OrderStatusRecharging),
+		paymentorder.UpdatedAtEQ(lease.version),
+	).SetStatus(OrderStatusCompleted).SetCompletedAt(time.Now()).Save(ctx)
+	if err != nil || updated == 0 || tx == nil {
+		return updated, nil, err
+	}
+	recipients, err := s.campaignService.ApplyRecharge(ctx, client, o)
+	if err != nil {
+		return 0, nil, fmt.Errorf("apply recharge campaigns: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, nil, err
+	}
+	return updated, recipients, nil
 }
 
 func (s *PaymentService) dispatchPaymentFulfillmentNotification(o *dbent.PaymentOrder, auditAction string) {

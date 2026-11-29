@@ -75,6 +75,7 @@ func RegisterAdminRoutes(
 
 		// 优惠码管理
 		registerPromoCodeRoutes(admin, h)
+		registerCampaignRoutes(admin, h)
 
 		// 系统设置
 		registerSettingsRoutes(admin, h, stepUpAuth)
@@ -336,6 +337,16 @@ func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		users.GET("/:id/attributes", h.Admin.UserAttribute.GetUserAttributes)
 		users.PUT("/:id/attributes", h.Admin.UserAttribute.UpdateUserAttributes)
 	}
+}
+
+func registerCampaignRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	campaigns := admin.Group("/campaigns", h.Admin.Campaign.RequireAdminSession)
+	campaigns.GET("", h.Admin.Campaign.List)
+	campaigns.POST("", h.Admin.Campaign.Create)
+	campaigns.PUT("/:id", h.Admin.Campaign.UpdateDraft)
+	campaigns.POST("/:id/publish", h.Admin.Campaign.Publish)
+	campaigns.POST("/:id/end", h.Admin.Campaign.End)
+	campaigns.GET("/:id/rewards", h.Admin.Campaign.ListRewards)
 }
 
 func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
