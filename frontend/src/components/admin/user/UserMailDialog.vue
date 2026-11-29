@@ -25,6 +25,22 @@
       {{ error }}
     </div>
 
+    <div
+      v-if="queuePaused"
+      class="mb-4 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div class="flex min-w-0 gap-2.5" role="status">
+        <Icon name="exclamationTriangle" size="sm" class="mt-0.5 shrink-0" aria-hidden="true" />
+        <div class="min-w-0">
+          <p class="font-semibold">{{ t('admin.userMail.queuePaused') }}</p>
+          <p class="mt-0.5 text-xs leading-relaxed">{{ t('admin.userMail.queuePausedHint') }}</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm shrink-0 self-start sm:self-auto" :disabled="!!busy" @click="resumeQueue">
+        {{ t(busy === 'resume' ? 'admin.userMail.resuming' : 'admin.userMail.resumeQueue') }}
+      </button>
+    </div>
+
     <div v-if="mode === 'compose'" class="grid gap-5 lg:grid-cols-2">
       <fieldset :disabled="!!busy" class="min-w-0 space-y-4">
         <div v-if="singleEmail !== undefined" class="flex min-w-0 items-center gap-2.5 rounded-lg border border-gray-200 px-3 py-2.5 dark:border-dark-600">
@@ -175,12 +191,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
-import { getUserMail, listUserMail, previewUserMail, queueUserMail, retryUserMailRecipient } from '@/api/admin/userMail'
+import { getUserMail, getUserMailQueueStatus, listUserMail, previewUserMail, queueUserMail, resumeUserMailQueue, retryUserMailRecipient } from '@/api/admin/userMail'
 import type { UserMailAudience, UserMailDraft, UserMailJob, UserMailJobDetail, UserMailPreview, UserMailStatus } from '@/api/admin/userMail'
 import type { UserListFilters } from '@/api/admin/users'
 
@@ -203,8 +219,9 @@ const preview = ref<UserMailPreview>()
 const jobID = ref('')
 const testID = ref('')
 const testQueued = ref(false)
-const busy = ref<'preview' | 'send' | 'test' | null>(null)
+const busy = ref<'preview' | 'send' | 'test' | 'resume' | null>(null)
 const error = ref('')
+const queuePaused = ref(false)
 const canPreview = computed(() => !!draft.subject.trim() && !!draft.body.trim())
 const jobs = ref<UserMailJob[]>([])
 const historyLoading = ref(false)
@@ -215,6 +232,8 @@ const detail = ref<UserMailJobDetail>()
 const retrying = ref<number | null>(null)
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 let detailVersion = 0
+let queueStatusVersion = 0
+let disposed = false
 
 watch(draft, () => {
   invalidatePreview()
@@ -252,6 +271,32 @@ function clearPoll() {
 
 function close() {
   if (!busy.value) emit('close')
+}
+
+async function refreshQueueStatus() {
+  if (disposed || busy.value === 'resume') return
+  const version = ++queueStatusVersion
+  try {
+    const result = await getUserMailQueueStatus()
+    if (version === queueStatusVersion) queuePaused.value = result.paused
+  } catch {
+    // A status lookup failure should not hide a pause already shown in the dialog.
+  }
+}
+
+async function resumeQueue() {
+  if (busy.value || !queuePaused.value) return
+  busy.value = 'resume'
+  error.value = ''
+  const version = ++queueStatusVersion
+  try {
+    const result = await resumeUserMailQueue()
+    if (version === queueStatusVersion) queuePaused.value = result.paused
+  } catch (cause) {
+    if (version === queueStatusVersion) error.value = message(cause)
+  } finally {
+    busy.value = null
+  }
 }
 
 async function switchMode(tab: (typeof tabs)[number]) {
@@ -306,6 +351,7 @@ async function submit(isTest: boolean) {
 
 async function loadHistory(page: number) {
   historyLoading.value = true
+  void refreshQueueStatus()
   try {
     const result = await listUserMail(page)
     jobs.value = result.items
@@ -319,10 +365,12 @@ async function loadHistory(page: number) {
 }
 
 async function openJob(id: string) {
+  if (disposed) return
   clearPoll()
   if (selectedID.value !== id) detail.value = undefined
   selectedID.value = id
   const version = detailVersion
+  void refreshQueueStatus()
   try {
     const result = await getUserMail(id)
     if (version !== detailVersion || mode.value !== 'history') return
@@ -348,6 +396,13 @@ async function retryRecipient(userId: number) {
   }
 }
 
-if (props.startInHistory) void switchMode('history')
-onBeforeUnmount(clearPoll)
+onMounted(() => {
+  if (props.startInHistory) void switchMode('history')
+  else void refreshQueueStatus()
+})
+onBeforeUnmount(() => {
+  disposed = true
+  clearPoll()
+  queueStatusVersion++
+})
 </script>

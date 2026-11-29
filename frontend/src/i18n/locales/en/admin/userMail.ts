@@ -34,6 +34,10 @@ export default {
     chooseJob: 'Select a job to see results for each recipient.',
     progress: 'Email delivery progress',
     retry: 'Retry',
+    queuePaused: 'Email queue paused',
+    queuePausedHint: 'SMTP authentication was rejected (535). Pending emails are saved. Check the mail configuration in System Settings before resuming.',
+    resumeQueue: 'Verify and resume',
+    resuming: 'Verifying SMTP…',
     error: 'The request could not be completed. Try again shortly.',
     status: {
       pending: 'Pending',
@@ -57,6 +61,8 @@ export default {
       USER_MAIL_EMPTY_AUDIENCE: 'There are no valid email addresses in this audience.',
       USER_MAIL_AUDIENCE_CHANGED: 'The recipients changed. Preview the message again before sending.',
       USER_MAIL_SMTP_SENDER_REQUIRED: 'Configure an SMTP sender address in the system settings first.',
+      USER_MAIL_SMTP_RESUME_FAILED: 'SMTP verification failed and the queue is still paused. Check the mail configuration in System Settings.',
+      USER_MAIL_QUEUE_BUSY: 'The queue is being processed. Try again shortly.',
       EMAIL_NOT_CONFIGURED: 'Configure SMTP in the system settings first.'
     }
   }

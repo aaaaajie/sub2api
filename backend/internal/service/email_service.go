@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"log/slog"
 	"math/big"
 	"net"
@@ -26,6 +27,8 @@ import (
 
 var (
 	errSMTPAcceptanceUnknown = errors.New("SMTP acceptance could not be confirmed")
+	errSMTPAuthRejected      = errors.New("SMTP authentication rejected")
+	errSMTPReconnect         = errors.New("SMTP session lost before message acceptance")
 	ErrEmailNotConfigured    = infraerrors.ServiceUnavailable("EMAIL_NOT_CONFIGURED", "email service not configured")
 	ErrInvalidVerifyCode     = infraerrors.BadRequest("INVALID_VERIFY_CODE", "invalid or expired verification code")
 	ErrVerifyCodeTooFrequent = infraerrors.TooManyRequests("VERIFY_CODE_TOO_FREQUENT", "please wait before requesting a new code")
@@ -197,6 +200,42 @@ func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) 
 const smtpDialTimeout = 10 * time.Second
 const smtpIOTimeout = 20 * time.Second
 
+// smtpSession is used serially and carries exactly one authenticated connection.
+type smtpSession struct {
+	client        *smtp.Client
+	conn          net.Conn
+	messageConfig SMTPConfig
+}
+
+func (s *smtpSession) close() {
+	_ = s.conn.Close()
+}
+
+func (s *smtpSession) authenticate(config *SMTPConfig) error {
+	auth := smtp.PlainAuth("", config.Username, config.Password, config.Host)
+	if err := s.client.Auth(auth); err != nil {
+		var reply *textproto.Error
+		if errors.As(err, &reply) && reply.Code == 535 {
+			return fmt.Errorf("%w: %w", errSMTPAuthRejected, err)
+		}
+		return err
+	}
+	s.messageConfig = SMTPConfig{Host: config.Host, From: config.From, FromName: config.FromName}
+	return nil
+}
+
+func (s *EmailService) openSMTPSession(config *SMTPConfig) (*smtpSession, error) {
+	session, err := s.connectSMTP(config)
+	if err != nil {
+		return nil, err
+	}
+	if err := session.authenticate(config); err != nil {
+		session.close()
+		return nil, fmt.Errorf("smtp auth: %w", err)
+	}
+	return session, nil
+}
+
 // SendEmailWithConfig 使用指定配置发送邮件
 func (s *EmailService) SendEmailWithConfig(config *SMTPConfig, to, subject, body string) error {
 	message, err := buildSMTPMessage(config, to, subject, body)
@@ -204,40 +243,63 @@ func (s *EmailService) SendEmailWithConfig(config *SMTPConfig, to, subject, body
 		return err
 	}
 
-	client, err := s.connectSMTP(config)
+	session, err := s.openSMTPSession(config)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = client.Close() }()
+	defer session.close()
 
-	auth := smtp.PlainAuth("", config.Username, config.Password, config.Host)
-	if err = client.Auth(auth); err != nil {
-		return fmt.Errorf("smtp auth: %w", err)
+	if err := session.sendMessage(message); err != nil {
+		return err
 	}
-	if err = client.Mail(message.envelopeFrom); err != nil {
-		return fmt.Errorf("smtp mail: %w", err)
-	}
-	if err = client.Rcpt(message.envelopeTo); err != nil {
-		return fmt.Errorf("smtp rcpt: %w", err)
-	}
-	w, err := client.Data()
+	// Delivery was accepted at the end of DATA. QUIT errors don't change it.
+	_ = session.client.Quit()
+	return nil
+}
+
+func (s *smtpSession) send(to, subject, body string) error {
+	message, err := buildSMTPMessage(&s.messageConfig, to, subject, body)
 	if err != nil {
-		return fmt.Errorf("smtp data: %w", err)
+		return err
 	}
-	if _, err = w.Write(message.data); err != nil {
-		return fmt.Errorf("write msg: %w", err)
+	return s.sendMessage(message)
+}
+
+func (s *smtpSession) sendMessage(message smtpMessage) error {
+	if err := s.conn.SetDeadline(time.Now().Add(smtpIOTimeout)); err != nil {
+		return smtpUnacceptedError("smtp deadline", err)
 	}
-	if err = w.Close(); err != nil {
+	if err := s.client.Mail(message.envelopeFrom); err != nil {
+		return smtpUnacceptedError("smtp mail", err)
+	}
+	if err := s.client.Rcpt(message.envelopeTo); err != nil {
+		return smtpUnacceptedError("smtp rcpt", err)
+	}
+	w, err := s.client.Data()
+	if err != nil {
+		return smtpUnacceptedError("smtp data", err)
+	}
+	if _, err := w.Write(message.data); err != nil {
+		return smtpUnacceptedError("write msg", err)
+	}
+	if err := w.Close(); err != nil {
 		var reply *textproto.Error
 		if !errors.As(err, &reply) {
 			return fmt.Errorf("close writer: %w: %w", errSMTPAcceptanceUnknown, err)
 		}
-		return fmt.Errorf("close writer: %w", err)
+		return smtpUnacceptedError("close writer", err)
 	}
-	// Email is sent successfully after w.Close(), ignore Quit errors
-	// Some SMTP servers return non-standard responses on QUIT
-	_ = client.Quit()
 	return nil
+}
+
+func smtpUnacceptedError(operation string, err error) error {
+	var reply *textproto.Error
+	var networkErr net.Error
+	if (errors.As(err, &reply) && reply.Code == 421) || errors.As(err, &networkErr) ||
+		errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.ErrClosedPipe) || errors.Is(err, net.ErrClosed) {
+		return fmt.Errorf("%s: %w: %w", operation, errSMTPReconnect, err)
+	}
+	return fmt.Errorf("%s: %w", operation, err)
 }
 
 // smtpTestRootCAs 仅供单元测试注入自签 CA，生产环境始终为 nil（走系统信任链）。
@@ -259,7 +321,10 @@ func smtpTLSConfig(host string) *tls.Config {
 //     两种方式都无法建立加密连接时报错，绝不明文继续。
 //   - UseTLS=false：明文连接后若服务器支持 STARTTLS 则机会式升级，
 //     与 smtp.SendMail 的默认行为一致。
-func (s *EmailService) connectSMTP(config *SMTPConfig) (*smtp.Client, error) {
+func (s *EmailService) connectSMTP(config *SMTPConfig) (*smtpSession, error) {
+	if config == nil {
+		return nil, ErrEmailNotConfigured
+	}
 	addr := fmt.Sprintf("%s:%d", config.Host, config.Port)
 	dialer := &net.Dialer{Timeout: smtpDialTimeout}
 	tlsConfig := smtpTLSConfig(config.Host)
@@ -267,7 +332,7 @@ func (s *EmailService) connectSMTP(config *SMTPConfig) (*smtp.Client, error) {
 	if config.UseTLS {
 		conn, err := tls.DialWithDialer(dialer, "tcp", addr, tlsConfig)
 		if err == nil {
-			return newSMTPClient(conn, config.Host)
+			return newSMTPSession(conn, conn.NetConn(), config.Host)
 		}
 		var recordErr tls.RecordHeaderError
 		if !errors.As(err, &recordErr) {
@@ -283,37 +348,43 @@ func (s *EmailService) connectSMTP(config *SMTPConfig) (*smtp.Client, error) {
 
 // connectSMTPStartTLS 建立明文连接并按需升级 STARTTLS。
 // mandatory 为 true 时服务器必须支持 STARTTLS，否则报错。
-func (s *EmailService) connectSMTPStartTLS(dialer *net.Dialer, addr, host string, tlsConfig *tls.Config, mandatory bool) (*smtp.Client, error) {
+func (s *EmailService) connectSMTPStartTLS(dialer *net.Dialer, addr, host string, tlsConfig *tls.Config, mandatory bool) (*smtpSession, error) {
 	conn, err := dialer.Dial("tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("smtp dial: %w", err)
 	}
-	client, err := newSMTPClient(conn, host)
+	session, err := newSMTPSession(conn, conn, host)
 	if err != nil {
 		return nil, err
 	}
-	if ok, _ := client.Extension("STARTTLS"); !ok {
+	if ok, _ := session.client.Extension("STARTTLS"); !ok {
 		if mandatory {
-			_ = client.Close()
+			session.close()
 			return nil, errors.New("smtp server does not support STARTTLS")
 		}
-		return client, nil
+		return session, nil
 	}
-	if err := client.StartTLS(tlsConfig); err != nil {
-		_ = client.Close()
+	if err := session.client.StartTLS(tlsConfig); err != nil {
+		session.close()
 		return nil, fmt.Errorf("starttls: %w", err)
 	}
-	return client, nil
+	return session, nil
 }
 
-func newSMTPClient(conn net.Conn, host string) (*smtp.Client, error) {
-	_ = conn.SetDeadline(time.Now().Add(smtpIOTimeout))
+func newSMTPSession(conn, socket net.Conn, host string) (*smtpSession, error) {
+	_ = socket.SetDeadline(time.Now().Add(smtpIOTimeout))
 	client, err := smtp.NewClient(conn, host)
 	if err != nil {
-		_ = conn.Close()
+		_ = socket.Close()
 		return nil, fmt.Errorf("new smtp client: %w", err)
 	}
-	return client, nil
+	// Complete the greeting separately so its errors cannot be mistaken for
+	// an AUTH rejection. localhost is also net/smtp's default greeting name.
+	if err := client.Hello("localhost"); err != nil {
+		_ = socket.Close()
+		return nil, fmt.Errorf("smtp hello: %w", err)
+	}
+	return &smtpSession{client: client, conn: socket}, nil
 }
 
 // GenerateVerifyCode 生成6位数字验证码
@@ -482,19 +553,18 @@ func (s *EmailService) buildVerifyCodeEmailBody(code, siteName string) string {
 // 与 SendEmailWithConfig 共用 connectSMTP 建连（含 STARTTLS 升级逻辑），
 // 避免出现"测试连接失败但实际发信成功"的不一致。
 func (s *EmailService) TestSMTPConnectionWithConfig(config *SMTPConfig) error {
-	client, err := s.connectSMTP(config)
+	session, err := s.connectSMTP(config)
 	if err != nil {
 		return fmt.Errorf("smtp connection failed: %w", err)
 	}
-	defer func() { _ = client.Close() }()
+	defer session.close()
 
-	auth := smtp.PlainAuth("", config.Username, config.Password, config.Host)
-	if err := client.Auth(auth); err != nil {
+	if err := session.authenticate(config); err != nil {
 		return fmt.Errorf("smtp authentication failed: %w", err)
 	}
 
 	// 认证成功即视为连接可用；与发送路径一致，忽略 QUIT 的非标准响应。
-	_ = client.Quit()
+	_ = session.client.Quit()
 	return nil
 }
 
