@@ -566,6 +566,45 @@ func TestFinishRefundSuccessStatusesFinalize(t *testing.T) {
 	}
 }
 
+func TestConfirmedRefundRetriesLocalWriteAfterRequestCancellation(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	order := createPendingRefundOrderForTest(t, ctx, client, "confirmed-refund-retry")
+	order, err := client.PaymentOrder.UpdateOneID(order.ID).SetStatus(OrderStatusRefunding).Save(ctx)
+	require.NoError(t, err)
+
+	attempts := 0
+	client.PaymentAuditLog.Use(func(next dbent.Mutator) dbent.Mutator {
+		return dbent.MutateFunc(func(ctx context.Context, mutation dbent.Mutation) (dbent.Value, error) {
+			action, _ := mutation.(*dbent.PaymentAuditLogMutation).Action()
+			if action == "REFUND_SUCCESS" {
+				attempts++
+				if attempts == 1 {
+					return nil, errors.New("temporary audit write failure")
+				}
+			}
+			return next.Mutate(ctx, mutation)
+		})
+	})
+	svc := &PaymentService{entClient: client}
+	plan := svc.refundFinalizePlan(order)
+	canceledCtx, cancel := context.WithCancel(ctx)
+	cancel()
+	result, err := svc.finishRefund(canceledCtx, plan, &payment.RefundResponse{Status: payment.ProviderStatusSuccess})
+	require.NoError(t, err)
+	require.True(t, result.Success)
+	require.Equal(t, 2, attempts)
+	_, err = svc.markRefundOk(ctx, plan)
+	require.NoError(t, err)
+	reloaded, err := client.PaymentOrder.Get(ctx, order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusRefunded, reloaded.Status)
+	count, err := client.PaymentAuditLog.Query().
+		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ("REFUND_SUCCESS")).Count(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+}
+
 func TestQueryAndFinalizeRefundFinalizesProviderStatuses(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

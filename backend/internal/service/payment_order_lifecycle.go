@@ -27,7 +27,8 @@ const (
 	checkPaidResultAlreadyPaid = "already_paid"
 	checkPaidResultCancelled   = "cancelled"
 
-	pendingPaymentReconcileLimit = 20
+	paymentReconcileBatchSize  = 20
+	confirmedPaymentRetryDelay = time.Minute
 )
 
 type checkPaidOptions struct {
@@ -323,7 +324,7 @@ func (s *PaymentService) ReconcilePendingPaymentOrders(ctx context.Context) (int
 			),
 		).
 		Order(dbent.Asc(paymentorder.FieldCreatedAt)).
-		Limit(pendingPaymentReconcileLimit).
+		Limit(paymentReconcileBatchSize).
 		All(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("query pending payment orders: %w", err)
@@ -336,6 +337,47 @@ func (s *PaymentService) ReconcilePendingPaymentOrders(ctx context.Context) (int
 		}
 	}
 	return recovered, nil
+}
+
+// ReconcileConfirmedPaymentOrders resumes fulfillment after an interrupted
+// callback. Payment was already confirmed, so no provider call is needed.
+func (s *PaymentService) ReconcileConfirmedPaymentOrders(ctx context.Context) (int, error) {
+	now := time.Now()
+	ids, err := s.entClient.PaymentOrder.Query().
+		Where(
+			paymentorder.PaidAtNotNil(),
+			paymentorder.PayAmountGT(0),
+			paymentorder.OrderTypeIn(payment.OrderTypeBalance, payment.OrderTypeSubscription),
+			paymentorder.Or(
+				paymentorder.And(
+					paymentorder.StatusIn(OrderStatusPaid, OrderStatusFailed),
+					paymentorder.UpdatedAtLTE(now.Add(-confirmedPaymentRetryDelay)),
+				),
+				paymentorder.And(
+					paymentorder.StatusEQ(OrderStatusRecharging),
+					paymentorder.UpdatedAtLTE(now.Add(-paymentFulfillmentLeaseDuration)),
+				),
+			),
+		).
+		Order(dbent.Asc(paymentorder.FieldUpdatedAt, paymentorder.FieldID)).
+		Limit(paymentReconcileBatchSize).
+		IDs(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("query confirmed payments awaiting fulfillment: %w", err)
+	}
+
+	recovered := 0
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return recovered, err
+		}
+		if err := s.executeFulfillment(ctx, id); err != nil {
+			slog.Warn("resume confirmed payment fulfillment failed", "orderID", id, "error", err)
+			continue
+		}
+		recovered++
+	}
+	return recovered, ctx.Err()
 }
 
 // VerifyOrderPublic returns the currently persisted public order state without

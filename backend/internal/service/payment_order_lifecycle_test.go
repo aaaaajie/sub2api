@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 	"time"
 
@@ -720,6 +721,143 @@ func TestReconcilePendingPaymentOrdersQueriesAlipayOrder(t *testing.T) {
 	require.Zero(t, recovered)
 	require.Equal(t, 1, provider.queryCalls)
 	require.Equal(t, order.OutTradeNo, provider.lastQueryTradeNo)
+}
+
+func TestReconcileConfirmedPaymentOrdersResumesOnlyEligibleOrders(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
+	now := time.Now()
+	old := now.Add(-paymentFulfillmentLeaseDuration - time.Minute)
+	redeemRepo := &paymentFulfillmentRedeemRepo{}
+	cache := &paymentFulfillmentRedeemCacheStub{}
+	cashCredits := map[int64]float64{}
+	userRepo := &mockUserRepo{
+		getByIDUser: &User{},
+		updateBalanceFn: func(_ context.Context, id int64, amount float64) error {
+			cashCredits[id] += amount
+			return nil
+		},
+	}
+	groupRepo := &subscriptionGroupRepoStub{
+		group: &Group{ID: 7, Status: payment.EntityStatusActive, SubscriptionType: SubscriptionTypeSubscription},
+	}
+	registry := payment.NewRegistry()
+	provider := &paymentOrderLifecycleQueryProvider{key: payment.TypeAlipay}
+	registry.Register(provider)
+	svc := &PaymentService{
+		entClient:       client,
+		redeemService:   NewRedeemService(redeemRepo, userRepo, nil, cache, nil, client, nil, nil),
+		groupRepo:       groupRepo,
+		subscriptionSvc: NewSubscriptionService(groupRepo, userSubRepoNoop{}, nil, nil, nil),
+		registry:        registry,
+		providersLoaded: true,
+	}
+
+	balanceOrder := func(status string, updatedAt time.Time) *dbent.PaymentOrder {
+		seed := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, status, updatedAt)
+		order, err := client.PaymentOrder.UpdateOneID(seed.ID).
+			SetOrderType(payment.OrderTypeBalance).ClearPlanID().ClearSubscriptionGroupID().ClearSubscriptionDays().
+			SetUpdatedAt(updatedAt).Save(ctx)
+		require.NoError(t, err)
+		return order
+	}
+	paid := balanceOrder(OrderStatusPaid, old)
+	recharging := balanceOrder(OrderStatusRecharging, old)
+	usedBy := recharging.UserID
+	redeemRepo.codesByCode = map[string]*RedeemCode{
+		recharging.RechargeCode: {
+			ID: 200, Code: recharging.RechargeCode, Type: RedeemTypeBalance,
+			Value: recharging.Amount, Status: StatusUsed, UsedBy: &usedBy,
+		},
+	}
+	subscription := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusFailed, old)
+	_, err := client.PaymentAuditLog.Create().
+		SetOrderID(fmt.Sprint(subscription.ID)).SetAction("SUBSCRIPTION_ASSIGNED").
+		SetDetail(`{"groupID":7,"validityDays":30}`).SetOperator("system").Save(ctx)
+	require.NoError(t, err)
+
+	unverified := balanceOrder(OrderStatusPaid, old)
+	_, err = client.PaymentOrder.UpdateOneID(unverified.ID).ClearPaidAt().SetUpdatedAt(old).Save(ctx)
+	require.NoError(t, err)
+	zeroAmount := balanceOrder(OrderStatusPaid, old)
+	_, err = client.PaymentOrder.UpdateOneID(zeroAmount.ID).SetPayAmount(0).SetUpdatedAt(old).Save(ctx)
+	require.NoError(t, err)
+	unknown := balanceOrder(OrderStatusPaid, old)
+	_, err = client.PaymentOrder.UpdateOneID(unknown.ID).SetOrderType("unknown").SetUpdatedAt(old).Save(ctx)
+	require.NoError(t, err)
+	untouched := []*dbent.PaymentOrder{
+		unverified, zeroAmount, unknown,
+		balanceOrder(OrderStatusPaid, now),
+		balanceOrder(OrderStatusFailed, now),
+		balanceOrder(OrderStatusRecharging, now.Add(-2*time.Minute)),
+		balanceOrder(OrderStatusPending, old),
+		balanceOrder(OrderStatusRefundPending, old),
+		balanceOrder(OrderStatusCompleted, old),
+	}
+
+	recovered, err := svc.ReconcileConfirmedPaymentOrders(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 3, recovered)
+	require.Equal(t, map[int64]float64{paid.UserID: paid.Amount}, cashCredits)
+	require.Equal(t, 1, redeemRepo.createCalls)
+	require.Len(t, redeemRepo.useCalls, 1)
+	require.Zero(t, provider.queryCalls)
+	for _, order := range []*dbent.PaymentOrder{paid, recharging, subscription} {
+		reloaded, err := client.PaymentOrder.Get(ctx, order.ID)
+		require.NoError(t, err)
+		require.Equal(t, OrderStatusCompleted, reloaded.Status, "order %d", order.ID)
+	}
+	for _, order := range untouched {
+		reloaded, err := client.PaymentOrder.Get(ctx, order.ID)
+		require.NoError(t, err)
+		require.Equal(t, order.Status, reloaded.Status, "order %d", order.ID)
+		require.True(t, order.UpdatedAt.Equal(reloaded.UpdatedAt), "order %d was updated", order.ID)
+	}
+	recovered, err = svc.ReconcileConfirmedPaymentOrders(ctx)
+	require.NoError(t, err)
+	require.Zero(t, recovered)
+	require.Equal(t, map[int64]float64{paid.UserID: paid.Amount}, cashCredits)
+}
+
+func TestReconcileConfirmedPaymentOrdersLimitsEachPassOldestFirst(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	groupRepo := &subscriptionGroupRepoStub{
+		group: &Group{ID: 7, Status: payment.EntityStatusActive, SubscriptionType: SubscriptionTypeSubscription},
+	}
+	svc := &PaymentService{
+		entClient:       client,
+		groupRepo:       groupRepo,
+		subscriptionSvc: NewSubscriptionService(groupRepo, userSubRepoNoop{}, nil, nil, nil),
+	}
+	seedAssigned := func(updatedAt time.Time) *dbent.PaymentOrder {
+		order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPaid, updatedAt)
+		_, err := client.PaymentAuditLog.Create().
+			SetOrderID(fmt.Sprint(order.ID)).SetAction("SUBSCRIPTION_ASSIGNED").
+			SetDetail(`{"groupID":7,"validityDays":30}`).SetOperator("system").Save(ctx)
+		require.NoError(t, err)
+		return order
+	}
+	recent := time.Now().Add(-2 * confirmedPaymentRetryDelay)
+	newest := seedAssigned(recent)
+	for range paymentReconcileBatchSize {
+		seedAssigned(recent.Add(-time.Minute))
+	}
+
+	recovered, err := svc.ReconcileConfirmedPaymentOrders(ctx)
+	require.NoError(t, err)
+	require.Equal(t, paymentReconcileBatchSize, recovered)
+	reloaded, err := client.PaymentOrder.Get(ctx, newest.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusPaid, reloaded.Status)
+
+	recovered, err = svc.ReconcileConfirmedPaymentOrders(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, recovered)
+	reloaded, err = client.PaymentOrder.Get(ctx, newest.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusCompleted, reloaded.Status)
 }
 
 func TestVerifyOrderByOutTradeNoUsesOutTradeNoWhenPaymentTradeNoAlreadyExistsForAlipay(t *testing.T) {

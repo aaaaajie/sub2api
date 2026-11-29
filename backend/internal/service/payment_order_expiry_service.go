@@ -16,7 +16,7 @@ const (
 	// paymentOrderExpiryLeaderLockKey gates the periodic reconcile + expiry sweep so
 	// that only one instance issues the upstream payment-provider calls per cycle.
 	paymentOrderExpiryLeaderLockKey = "payment:order:expiry:leader"
-	// Leave enough time for reconciliation, campaign recovery and expiry.
+	// Leave enough time for both reconciliation passes, campaign recovery and expiry.
 	paymentOrderExpiryLeaderLockTTL = 3 * time.Minute
 )
 
@@ -95,6 +95,15 @@ func (s *PaymentOrderExpiryService) runOnce() {
 		return
 	}
 	defer release()
+
+	fulfillmentCtx, cancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
+	resumed, err := s.paymentSvc.ReconcileConfirmedPaymentOrders(fulfillmentCtx)
+	cancel()
+	if err != nil {
+		slog.Warn("[PaymentOrderExpiry] failed to resume confirmed payment orders", "error", err)
+	} else if resumed > 0 {
+		slog.Info("[PaymentOrderExpiry] resumed confirmed payment orders", "count", resumed)
+	}
 
 	reconcileCtx, cancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
 	recovered, err := s.paymentSvc.ReconcilePendingPaymentOrders(reconcileCtx)

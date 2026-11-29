@@ -786,6 +786,24 @@ func (s *PaymentService) handleGwFail(ctx context.Context, p *RefundPlan, gErr e
 }
 
 func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*RefundResult, error) {
+	// The provider has already sent the money back. Finish the local write
+	// even if the original request was canceled, and retry only that write.
+	finalizeCtx := context.WithoutCancel(ctx)
+	result, err := s.saveConfirmedRefund(finalizeCtx, p)
+	if err != nil && infraerrors.Reason(err) != "CONFLICT" {
+		result, err = s.saveConfirmedRefund(finalizeCtx, p)
+	}
+	if err != nil {
+		slog.Error("confirmed provider refund could not be recorded", "orderID", p.OrderID, "error", err)
+		return nil, err
+	}
+	s.recoverCampaignRefund(finalizeCtx, p)
+	return result, nil
+}
+
+func (s *PaymentService) saveConfirmedRefund(ctx context.Context, p *RefundPlan) (*RefundResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("begin refund finalization: %w", err)
@@ -798,7 +816,6 @@ func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*Refu
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit refund finalization: %w", err)
 	}
-	s.recoverCampaignRefund(ctx, p)
 	return result, nil
 }
 
@@ -807,10 +824,25 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 	if p.RefundAmount < p.Order.Amount {
 		fs = OrderStatusPartiallyRefunded
 	}
-	now := time.Now()
-	_, err := client.PaymentOrder.UpdateOneID(p.OrderID).SetStatus(fs).SetRefundAmount(p.RefundAmount).SetRefundReason(p.Reason).SetRefundAt(now).SetForceRefund(p.Force).Save(ctx)
+	result := &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}
+	updated, err := client.PaymentOrder.Update().
+		Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusEQ(OrderStatusRefunding)).
+		SetStatus(fs).SetRefundAmount(p.RefundAmount).SetRefundReason(p.Reason).SetRefundAt(time.Now()).SetForceRefund(p.Force).Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("mark refund: %w", err)
+	}
+	if updated == 0 {
+		current, err := client.PaymentOrder.Get(ctx, p.OrderID)
+		if err != nil {
+			return nil, fmt.Errorf("read refund status: %w", err)
+		}
+		// A retry can see the committed terminal state if the previous
+		// attempt lost its connection while receiving the commit result.
+		if current.Status == fs && current.RefundAt != nil &&
+			math.Round(current.RefundAmount*100) == math.Round(p.RefundAmount*100) {
+			return result, nil
+		}
+		return nil, infraerrors.Conflict("CONFLICT", "order status changed")
 	}
 	if s.campaignService != nil && p.Order.OrderType == payment.OrderTypeBalance {
 		if err := s.campaignService.QueueRefundRecovery(ctx, client, p.Order, p.GatewayAmount); err != nil {
@@ -829,7 +861,7 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 		Save(ctx); err != nil {
 		return nil, fmt.Errorf("write refund audit: %w", err)
 	}
-	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
+	return result, nil
 }
 
 // markRefundPending 在网关未给出终态时保留已执行的扣减：若此时归还，用户可在 pending 期间
