@@ -309,6 +309,7 @@ func registerUserMailRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	mail.GET("/queue-status", h.Admin.UserMail.QueueStatus)
 	mail.POST("/resume", h.Admin.UserMail.Resume)
 	mail.GET("/:id", h.Admin.UserMail.Get)
+	mail.POST("/:id/retry-failed", h.Admin.UserMail.RetryFailed)
 	mail.POST("/:id/recipients/:user_id/retry", h.Admin.UserMail.Retry)
 }
 

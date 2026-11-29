@@ -156,3 +156,17 @@ func (h *UserMailHandler) Retry(c *gin.Context) {
 	}
 	response.Success(c, job)
 }
+
+func (h *UserMailHandler) RetryFailed(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil || id == uuid.Nil {
+		response.BadRequest(c, "Invalid email job ID.")
+		return
+	}
+	job, err := h.email.RetryFailed(c.Request.Context(), id)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, job)
+}

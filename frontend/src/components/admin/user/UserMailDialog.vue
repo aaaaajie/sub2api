@@ -155,7 +155,19 @@
 
       <section v-if="detail" class="min-w-0 overflow-hidden rounded-xl border border-gray-200 dark:border-dark-600" aria-live="polite">
         <div class="border-b border-gray-200 px-4 py-4 dark:border-dark-600">
-          <h4 class="break-words text-base font-semibold text-gray-900 dark:text-white">{{ detail.subject }}</h4>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="min-w-0 flex-1 break-words text-base font-semibold text-gray-900 dark:text-white">{{ detail.subject }}</h4>
+            <button
+              v-if="detail.failed"
+              type="button"
+              class="btn btn-secondary btn-sm shrink-0"
+              :disabled="retryDisabled"
+              @click="retryDelivery()"
+            >
+              <Icon name="refresh" size="sm" :class="{ 'motion-safe:animate-spin': retrying === 'failed' }" aria-hidden="true" />
+              {{ retrying === 'failed' ? t('admin.userMail.retryingFailed') : t('admin.userMail.retryFailed', { count: detail.failed }) }}
+            </button>
+          </div>
           <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
             <span v-for="key in summaryKeys" :key="key" class="tabular-nums">{{ t(`admin.userMail.status.${key}`) }} {{ detail[key] }}</span>
           </div>
@@ -167,7 +179,7 @@
             <span class="rounded px-1.5 py-0.5 font-medium" :class="statusClass(recipient.status)">
               {{ t(`admin.userMail.status.${recipient.status}`) }}
             </span>
-            <button v-if="recipient.status === 'failed'" type="button" class="btn btn-secondary btn-sm" :disabled="retrying !== null" @click="retryRecipient(recipient.user_id)">{{ t('admin.userMail.retry') }}</button>
+            <button v-if="recipient.status === 'failed'" type="button" class="btn btn-secondary btn-sm" :disabled="retryDisabled" @click="retryDelivery(recipient.user_id)">{{ t('admin.userMail.retry') }}</button>
             <p v-if="recipient.reason" class="w-full text-gray-500 dark:text-gray-400">{{ t(`admin.userMail.reasons.${recipient.reason}`) }}</p>
           </li>
         </ul>
@@ -196,7 +208,7 @@ import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
-import { getUserMail, getUserMailQueueStatus, listUserMail, previewUserMail, queueUserMail, resumeUserMailQueue, retryUserMailRecipient } from '@/api/admin/userMail'
+import { getUserMail, getUserMailQueueStatus, listUserMail, previewUserMail, queueUserMail, resumeUserMailQueue, retryFailedUserMailRecipients, retryUserMailRecipient } from '@/api/admin/userMail'
 import type { UserMailAudience, UserMailDraft, UserMailJob, UserMailJobDetail, UserMailPreview, UserMailStatus } from '@/api/admin/userMail'
 import type { UserListFilters } from '@/api/admin/users'
 
@@ -229,7 +241,8 @@ const historyPage = ref(1)
 const historyPages = ref(1)
 const selectedID = ref('')
 const detail = ref<UserMailJobDetail>()
-const retrying = ref<number | null>(null)
+const retrying = ref<number | 'failed' | null>(null)
+const retryDisabled = computed(() => !!busy.value || retrying.value !== null)
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 let detailVersion = 0
 let queueStatusVersion = 0
@@ -374,23 +387,32 @@ async function openJob(id: string) {
   try {
     const result = await getUserMail(id)
     if (version !== detailVersion || mode.value !== 'history') return
-    detail.value = result
-    if (result.pending) pollTimer = setTimeout(() => { void openJob(id) }, 2500)
+    showJobDetail(result)
   } catch (cause) {
     if (version === detailVersion) error.value = message(cause)
   }
 }
 
-async function retryRecipient(userId: number) {
-  if (!detail.value || retrying.value !== null) return
+function showJobDetail(job: UserMailJobDetail) {
+  detail.value = job
+  if (job.pending) pollTimer = setTimeout(() => { void openJob(job.id) }, 2500)
+}
+
+async function retryDelivery(userId?: number) {
+  if (!detail.value?.failed || retryDisabled.value) return
   const id = detail.value.id
-  retrying.value = userId
+  retrying.value = userId ?? 'failed'
   error.value = ''
   try {
-    await retryUserMailRecipient(id, userId)
-    if (selectedID.value === id && mode.value === 'history') await openJob(id)
+    const result = userId === undefined
+      ? await retryFailedUserMailRecipients(id)
+      : await retryUserMailRecipient(id, userId)
+    if (disposed || selectedID.value !== id || mode.value !== 'history') return
+    clearPoll()
+    showJobDetail(result)
+    void refreshQueueStatus()
   } catch (cause) {
-    error.value = message(cause)
+    if (!disposed && selectedID.value === id && mode.value === 'history') error.value = message(cause)
   } finally {
     retrying.value = null
   }

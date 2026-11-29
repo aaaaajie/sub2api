@@ -87,3 +87,8 @@ export async function retryUserMailRecipient(jobId: string, userId: number) {
   const { data } = await apiClient.post<UserMailJobDetail>(`${base}/${jobId}/recipients/${userId}/retry`)
   return data
 }
+
+export async function retryFailedUserMailRecipients(jobId: string) {
+  const { data } = await apiClient.post<UserMailJobDetail>(`${base}/${jobId}/retry-failed`)
+  return data
+}
