@@ -44,7 +44,7 @@ func TestDashboardRecentHours(t *testing.T) {
 			if tc.fail {
 				repo.err = errors.New("query failed")
 			}
-			h := NewUsageHandler(service.NewUsageService(repo, nil, nil, nil), nil, nil, nil)
+			h := NewUsageHandler(service.NewUsageService(repo, nil, nil, nil), nil, nil, nil, nil)
 			r := gin.New()
 			r.GET("/recent", func(c *gin.Context) {
 				if tc.authenticated {
