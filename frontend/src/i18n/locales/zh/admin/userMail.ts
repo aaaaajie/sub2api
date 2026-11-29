@@ -34,6 +34,10 @@ export default {
     chooseJob: '选择一条记录查看逐人发送结果。',
     progress: '邮件发送进度',
     retry: '重试',
+    queuePaused: '邮件队列已暂停',
+    queuePausedHint: 'SMTP 认证被拒绝（535），待发送邮件已保留。请在系统设置中检查邮件配置，再恢复发送。',
+    resumeQueue: '验证并恢复',
+    resuming: '正在验证 SMTP…',
     error: '操作未完成，请稍后重试。',
     status: {
       pending: '待处理',
@@ -57,6 +61,8 @@ export default {
       USER_MAIL_EMPTY_AUDIENCE: '收件范围里没有有效的邮箱。',
       USER_MAIL_AUDIENCE_CHANGED: '收件范围发生变化，请重新预览后发送。',
       USER_MAIL_SMTP_SENDER_REQUIRED: '请先在系统设置配置 SMTP 发件地址。',
+      USER_MAIL_SMTP_RESUME_FAILED: 'SMTP 验证失败，队列仍处于暂停状态。请检查系统设置中的邮件配置。',
+      USER_MAIL_QUEUE_BUSY: '队列正在处理，请稍后再试。',
       EMAIL_NOT_CONFIGURED: '请先在系统设置配置 SMTP。'
     }
   }

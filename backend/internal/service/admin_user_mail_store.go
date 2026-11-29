@@ -4,11 +4,93 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"time"
 
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/google/uuid"
 )
+
+const (
+	adminUserMailPauseKey = "admin_user_mail_paused"
+	adminUserMailLeaseKey = "admin_user_mail_lease"
+)
+
+type AdminUserMailQueueStatus struct {
+	Paused bool `json:"paused"`
+}
+
+func (s *AdminUserMailService) QueueStatus(ctx context.Context) (AdminUserMailQueueStatus, error) {
+	var status AdminUserMailQueueStatus
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM settings WHERE key = $1)`, adminUserMailPauseKey).Scan(&status.Paused)
+	return status, err
+}
+
+func (s *AdminUserMailService) Resume(ctx context.Context) (AdminUserMailQueueStatus, error) {
+	status, err := s.QueueStatus(ctx)
+	if err != nil || !status.Paused {
+		return status, err
+	}
+	owner := uuid.NewString()
+	acquired, err := s.acquireMailLease(ctx, owner, true)
+	if err != nil {
+		return status, err
+	}
+	if !acquired {
+		return status, infraerrors.Conflict("USER_MAIL_QUEUE_BUSY", "The email queue is busy.")
+	}
+	defer s.releaseMailLease(owner)
+
+	status, err = s.QueueStatus(ctx)
+	if err != nil || !status.Paused {
+		return status, err
+	}
+	config, err := s.loadMailSMTPConfig(ctx)
+	if err != nil || config.From == "" || s.email.TestSMTPConnectionWithConfig(config) != nil {
+		return status, infraerrors.BadRequest("USER_MAIL_SMTP_RESUME_FAILED", "Check the SMTP settings before resuming the email queue.")
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM settings WHERE key = $1`, adminUserMailPauseKey)
+	return AdminUserMailQueueStatus{Paused: err != nil}, err
+}
+
+// The lease spans SMTP operations and the interval between messages without
+// holding a database connection. Three minutes exceeds the time budget of
+// one delivery with a reconnect.
+func (s *AdminUserMailService) acquireMailLease(ctx context.Context, owner string, allowPaused bool) (bool, error) {
+	var acquired bool
+	err := s.db.QueryRowContext(ctx, `
+		INSERT INTO settings (key, value, updated_at)
+		SELECT $1, $2, now()
+		WHERE $3::boolean OR (
+			NOT EXISTS (SELECT 1 FROM settings WHERE key = $4)
+			AND EXISTS (
+				SELECT 1 FROM admin_user_mail_recipients
+				WHERE status = 'pending' OR (status = 'sending' AND started_at < now() - interval '10 minutes')
+			)
+		)
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at
+		WHERE settings.value = EXCLUDED.value OR settings.updated_at < now() - interval '3 minutes'
+		RETURNING true`, adminUserMailLeaseKey, owner, allowPaused, adminUserMailPauseKey).Scan(&acquired)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return acquired, err
+}
+
+func (s *AdminUserMailService) releaseMailLease(owner string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM settings WHERE key = $1 AND value = $2`, adminUserMailLeaseKey, owner); err != nil {
+		slog.Warn("admin user email delivery lease release failed", "error", err)
+	}
+}
+
+func (s *AdminUserMailService) loadMailSMTPConfig(ctx context.Context) (*SMTPConfig, error) {
+	lookup, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return s.email.GetSMTPConfig(lookup)
+}
 
 func (s *AdminUserMailService) insertJob(ctx context.Context, actorID int64, id uuid.UUID, subject, html string, isTest bool, recipients []AdminUserMailRecipient) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -131,14 +213,28 @@ func (s *AdminUserMailService) claim(ctx context.Context) (*adminUserMailAttempt
 		), next AS (
 			SELECT r.job_id, r.user_id, j.subject, j.html_body
 			FROM admin_user_mail_recipients r JOIN admin_user_mail_jobs j ON j.id = r.job_id
-			WHERE r.status = 'pending' ORDER BY j.created_at, j.id, r.user_id LIMIT 1 FOR UPDATE OF r SKIP LOCKED
+			WHERE r.status = 'pending' AND NOT EXISTS (SELECT 1 FROM settings WHERE key = $1)
+			ORDER BY j.created_at, j.id, r.user_id LIMIT 1 FOR UPDATE OF r SKIP LOCKED
 		)
 		UPDATE admin_user_mail_recipients r SET status = 'sending', started_at = now()
 		FROM next WHERE r.job_id = next.job_id AND r.user_id = next.user_id
-		RETURNING r.job_id, r.user_id, r.email, next.subject, next.html_body, r.started_at`).
+		RETURNING r.job_id, r.user_id, r.email, next.subject, next.html_body, r.started_at`, adminUserMailPauseKey).
 		Scan(&attempt.JobID, &attempt.UserID, &attempt.Email, &attempt.Subject, &attempt.HTML, &attempt.Started)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return &attempt, err
+}
+
+func (s *AdminUserMailService) pauseAfterSMTPAuthRejection(ctx context.Context, attempt adminUserMailAttempt) error {
+	update, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_, err := s.db.ExecContext(update, `
+		WITH requeued AS (
+			UPDATE admin_user_mail_recipients SET status = 'pending', started_at = NULL, reason = ''
+			WHERE job_id = $1 AND user_id = $2 AND started_at = $3 AND status = 'sending'
+		)
+		INSERT INTO settings (key, value, updated_at) VALUES ($4, '535', now())
+		ON CONFLICT (key) DO NOTHING`, attempt.JobID, attempt.UserID, attempt.Started, adminUserMailPauseKey)
+	return err
 }

@@ -10,8 +10,11 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"math/big"
 	"net"
+	"net/textproto"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -57,14 +60,21 @@ type fakeSMTPServer struct {
 	listener          net.Listener
 	tlsConfig         *tls.Config
 	advertiseStartTLS bool
+	reply             func(command, defaultReply string) string
 
 	mu       sync.Mutex
 	commands []string
+	messages []string
 	conns    atomic.Int64
 	wg       sync.WaitGroup
 }
 
 func startFakeSMTPServer(t *testing.T, implicitTLS, advertiseStartTLS bool) (*fakeSMTPServer, int) {
+	t.Helper()
+	return startScriptedSMTPServer(t, implicitTLS, advertiseStartTLS, nil)
+}
+
+func startScriptedSMTPServer(t *testing.T, implicitTLS, advertiseStartTLS bool, reply func(string, string) string) (*fakeSMTPServer, int) {
 	t.Helper()
 	cert, pool := newSMTPTestCert(t)
 	prevPool := smtpTestRootCAs
@@ -79,6 +89,7 @@ func startFakeSMTPServer(t *testing.T, implicitTLS, advertiseStartTLS bool) (*fa
 		listener:          listener,
 		tlsConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		advertiseStartTLS: advertiseStartTLS,
+		reply:             reply,
 	}
 	if implicitTLS {
 		srv.listener = tls.NewListener(listener, srv.tlsConfig)
@@ -137,7 +148,13 @@ func (srv *fakeSMTPServer) serve(conn net.Conn, allowStartTLS bool) {
 		}
 		return writer.Flush() == nil
 	}
-	if !writeLine("220 fake.test ESMTP ready") {
+	respond := func(command, line string) bool {
+		if srv.reply != nil {
+			line = srv.reply(command, line)
+		}
+		return line != "" && writeLine(line)
+	}
+	if !respond("GREETING", "220 fake.test ESMTP ready") {
 		return
 	}
 	for {
@@ -165,20 +182,22 @@ func (srv *fakeSMTPServer) serve(conn net.Conn, allowStartTLS bool) {
 			if err := tlsConn.Handshake(); err != nil {
 				return
 			}
-			srv.serveUpgraded(tlsConn)
-			return
+			reader = bufio.NewReader(tlsConn)
+			writer = bufio.NewWriter(tlsConn)
+			allowStartTLS = false
 		case strings.HasPrefix(upper, "AUTH"):
-			if !writeLine("235 2.7.0 authentication successful") {
+			if !respond(cmd, "235 2.7.0 authentication successful") {
 				return
 			}
 		case strings.HasPrefix(upper, "MAIL"), strings.HasPrefix(upper, "RCPT"):
-			if !writeLine("250 ok") {
+			if !respond(cmd, "250 ok") {
 				return
 			}
 		case upper == "DATA":
-			if !writeLine("354 go ahead") {
+			if !respond(cmd, "354 go ahead") {
 				return
 			}
+			var message strings.Builder
 			for {
 				dataLine, err := reader.ReadString('\n')
 				if err != nil {
@@ -187,71 +206,12 @@ func (srv *fakeSMTPServer) serve(conn net.Conn, allowStartTLS bool) {
 				if strings.TrimRight(dataLine, "\r\n") == "." {
 					break
 				}
+				message.WriteString(dataLine)
 			}
-			if !writeLine("250 message accepted") {
-				return
-			}
-		case upper == "QUIT":
-			_ = writeLine("221 bye")
-			return
-		default:
-			if !writeLine("250 ok") {
-				return
-			}
-		}
-	}
-}
-
-// serveUpgraded 复用命令循环处理 STARTTLS 升级后的会话（升级后不再提供 STARTTLS）。
-func (srv *fakeSMTPServer) serveUpgraded(conn net.Conn) {
-	reader := bufio.NewReader(conn)
-	writer := bufio.NewWriter(conn)
-	// net/smtp 在 StartTLS 成功后会重新发送 EHLO，直接进入命令循环即可。
-	srv.serveCommands(reader, writer)
-}
-
-func (srv *fakeSMTPServer) serveCommands(reader *bufio.Reader, writer *bufio.Writer) {
-	writeLine := func(line string) bool {
-		if _, err := writer.WriteString(line + "\r\n"); err != nil {
-			return false
-		}
-		return writer.Flush() == nil
-	}
-	for {
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			return
-		}
-		cmd := strings.TrimSpace(line)
-		srv.record(cmd)
-		upper := strings.ToUpper(cmd)
-		switch {
-		case strings.HasPrefix(upper, "EHLO"), strings.HasPrefix(upper, "HELO"):
-			if !(writeLine("250-fake.test") && writeLine("250-AUTH PLAIN LOGIN") && writeLine("250 8BITMIME")) {
-				return
-			}
-		case strings.HasPrefix(upper, "AUTH"):
-			if !writeLine("235 2.7.0 authentication successful") {
-				return
-			}
-		case strings.HasPrefix(upper, "MAIL"), strings.HasPrefix(upper, "RCPT"):
-			if !writeLine("250 ok") {
-				return
-			}
-		case upper == "DATA":
-			if !writeLine("354 go ahead") {
-				return
-			}
-			for {
-				dataLine, err := reader.ReadString('\n')
-				if err != nil {
-					return
-				}
-				if strings.TrimRight(dataLine, "\r\n") == "." {
-					break
-				}
-			}
-			if !writeLine("250 message accepted") {
+			srv.mu.Lock()
+			srv.messages = append(srv.messages, message.String())
+			srv.mu.Unlock()
+			if !respond(".", "250 message accepted") {
 				return
 			}
 		case upper == "QUIT":
@@ -379,5 +339,122 @@ func TestSendEmailWithConfigImplicitTLS(t *testing.T) {
 	}
 	if !srv.sawCommand("DATA") {
 		t.Fatal("expected send path to reach DATA")
+	}
+}
+
+func TestSMTPSessionAuthenticatesOnceForSeparateMessages(t *testing.T) {
+	for _, implicitTLS := range []bool{false, true} {
+		name := "STARTTLS"
+		if implicitTLS {
+			name = "implicit TLS"
+		}
+		t.Run(name, func(t *testing.T) {
+			server, port := startFakeSMTPServer(t, implicitTLS, !implicitTLS)
+			session, err := (&EmailService{}).openSMTPSession(smtpTestConfig(port, true))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer session.close()
+
+			recipients := []string{"first@example.com", "second@example.com"}
+			for _, address := range recipients {
+				// An old deadline must not carry over to a later message.
+				if err := session.conn.SetDeadline(time.Now().Add(-time.Second)); err != nil {
+					t.Fatal(err)
+				}
+				if err := session.send(address, "Separate delivery", "Body"); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			server.mu.Lock()
+			defer server.mu.Unlock()
+			var transactions []string
+			for _, command := range server.commands {
+				switch {
+				case strings.HasPrefix(command, "AUTH "):
+					transactions = append(transactions, "AUTH")
+				case strings.HasPrefix(command, "MAIL FROM:"):
+					transactions = append(transactions, "MAIL")
+				case strings.HasPrefix(command, "RCPT TO:"), command == "DATA":
+					transactions = append(transactions, command)
+				}
+			}
+			want := []string{"AUTH", "MAIL", "RCPT TO:<first@example.com>", "DATA", "MAIL", "RCPT TO:<second@example.com>", "DATA"}
+			if !slices.Equal(transactions, want) {
+				t.Fatalf("SMTP transactions = %q, want %q", transactions, want)
+			}
+			if len(server.messages) != 2 {
+				t.Fatalf("got %d messages, want 2", len(server.messages))
+			}
+			for i, message := range server.messages {
+				if !strings.Contains(message, "To: <"+recipients[i]+">\r\n") || strings.Contains(message, recipients[1-i]) {
+					t.Fatalf("message %d contains incorrect recipient headers", i)
+				}
+			}
+		})
+	}
+}
+
+func TestSMTPSessionClassifiesSubmissionFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name, at, response string
+		reconnect, unknown bool
+	}{
+		{name: "socket closed before body", at: "DATA", reconnect: true},
+		{name: "421 before body", at: "DATA", response: "421 closing connection", reconnect: true},
+		{name: "recipient rejected", at: "RCPT TO:<recipient@example.com>", response: "550 no such recipient"},
+		{name: "socket closed after body", at: ".", unknown: true},
+		{name: "421 explicitly rejects submission", at: ".", response: "421 closing connection", reconnect: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, port := startScriptedSMTPServer(t, false, false, func(command, fallback string) string {
+				if command == tc.at {
+					return tc.response
+				}
+				return fallback
+			})
+			session, err := (&EmailService{}).openSMTPSession(smtpTestConfig(port, false))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer session.close()
+
+			err = session.send("recipient@example.com", "Test", "Body")
+			if err == nil || errors.Is(err, errSMTPReconnect) != tc.reconnect ||
+				errors.Is(err, errSMTPAcceptanceUnknown) != tc.unknown || errors.Is(err, errSMTPAuthRejected) {
+				t.Fatalf("unexpected failure classification: %v", err)
+			}
+		})
+	}
+}
+
+func TestSMTPSessionOnlyAuth535PausesQueue(t *testing.T) {
+	for _, tc := range []struct {
+		name, stage, reply string
+		code               int
+		rejected           bool
+	}{
+		{name: "auth rejection", stage: "AUTH ", reply: "535 authentication invalid", code: 535, rejected: true},
+		{name: "temporary auth failure", stage: "AUTH ", reply: "454 temporarily unavailable", code: 454},
+		{name: "same code during greeting", stage: "GREETING", reply: "535 refused connection", code: 535},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, port := startScriptedSMTPServer(t, false, false, func(command, fallback string) string {
+				if strings.HasPrefix(command, tc.stage) {
+					return tc.reply
+				}
+				return fallback
+			})
+			session, err := (&EmailService{}).openSMTPSession(smtpTestConfig(port, false))
+			if session != nil {
+				session.close()
+				t.Fatal("unexpected authenticated session")
+			}
+			var reply *textproto.Error
+			if !errors.As(err, &reply) || reply.Code != tc.code || errors.Is(err, errSMTPAuthRejected) != tc.rejected {
+				t.Fatalf("unexpected SMTP authentication failure: %v", err)
+			}
+		})
 	}
 }

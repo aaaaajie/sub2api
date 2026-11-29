@@ -110,6 +110,24 @@ func (h *UserMailHandler) List(c *gin.Context) {
 	response.Paginated(c, jobs, total, page, limit)
 }
 
+func (h *UserMailHandler) QueueStatus(c *gin.Context) {
+	status, err := h.email.QueueStatus(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, status)
+}
+
+func (h *UserMailHandler) Resume(c *gin.Context) {
+	status, err := h.email.Resume(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, status)
+}
+
 func (h *UserMailHandler) Get(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {

@@ -47,6 +47,10 @@ export interface UserMailJobDetail extends UserMailJob {
   recipients: UserMailRecipient[]
 }
 
+export interface UserMailQueueStatus {
+  paused: boolean
+}
+
 const base = '/admin/user-mail'
 
 export async function previewUserMail(draft: UserMailDraft, audience: UserMailAudience) {
@@ -61,6 +65,16 @@ export async function queueUserMail(id: string, draft: UserMailDraft, userIds: n
 
 export async function listUserMail(page: number) {
   const { data } = await apiClient.get<PaginatedResponse<UserMailJob>>(base, { params: { page, page_size: 10 } })
+  return data
+}
+
+export async function getUserMailQueueStatus() {
+  const { data } = await apiClient.get<UserMailQueueStatus>(`${base}/queue-status`)
+  return data
+}
+
+export async function resumeUserMailQueue() {
+  const { data } = await apiClient.post<UserMailQueueStatus>(`${base}/resume`)
   return data
 }
 

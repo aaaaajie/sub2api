@@ -2,22 +2,31 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UserMailDialog from '../UserMailDialog.vue'
 
-const { previewUserMail, queueUserMail } = vi.hoisted(() => ({
+const { getUserMail, getUserMailQueueStatus, listUserMail, previewUserMail, queueUserMail, resumeUserMailQueue } = vi.hoisted(() => ({
+  getUserMail: vi.fn(),
+  getUserMailQueueStatus: vi.fn(),
+  listUserMail: vi.fn(),
   previewUserMail: vi.fn(),
   queueUserMail: vi.fn(),
+  resumeUserMailQueue: vi.fn(),
 }))
 
 vi.mock('@/api/admin/userMail', () => ({
+  getUserMail,
+  getUserMailQueueStatus,
+  listUserMail,
   previewUserMail,
   queueUserMail,
-  getUserMail: vi.fn(),
-  listUserMail: vi.fn(),
+  resumeUserMailQueue,
   retryUserMailRecipient: vi.fn(),
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
-  useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh' } }),
+  useI18n: () => ({
+    t: (key: string) => key === 'admin.userMail.errors.USER_MAIL_SMTP_RESUME_FAILED' ? 'SMTP verification failed' : key,
+    locale: { value: 'zh' },
+  }),
 }))
 
 function mountDialog(props: { selectedUserIds: number[]; filters: { api_key_group_id?: number }; singleEmail?: string }) {
@@ -42,8 +51,13 @@ async function preview(dialog: ReturnType<typeof mountDialog>) {
 
 describe('user mail recipient scopes', () => {
   beforeEach(() => {
+    getUserMail.mockReset()
+    getUserMailQueueStatus.mockReset()
+    listUserMail.mockReset()
     previewUserMail.mockReset()
     queueUserMail.mockReset()
+    resumeUserMailQueue.mockReset()
+    getUserMailQueueStatus.mockResolvedValue({ paused: false })
     previewUserMail.mockResolvedValue({ html: '<p>维护时间</p>', user_ids: [7], skipped: 0 })
   })
 
@@ -84,5 +98,61 @@ describe('user mail recipient scopes', () => {
     await preview(dialog)
     expect(previewUserMail).toHaveBeenLastCalledWith(expect.any(Object), { user_ids: [7] })
     dialog.unmount()
+  })
+
+  it('shows a persisted pause on open and keeps it until SMTP verification succeeds', async () => {
+    getUserMailQueueStatus.mockResolvedValue({ paused: true })
+    resumeUserMailQueue
+      .mockRejectedValueOnce({ reason: 'USER_MAIL_SMTP_RESUME_FAILED' })
+      .mockResolvedValueOnce({ paused: false })
+    const dialog = mountDialog({ selectedUserIds: [], filters: {} })
+    await flushPromises()
+
+    expect(dialog.get('[role="status"]').text()).toContain('admin.userMail.queuePaused')
+    const resume = dialog.findAll('button').find(button => button.text() === 'admin.userMail.resumeQueue')!
+    await resume.trigger('click')
+    await flushPromises()
+    expect(dialog.get('[role="alert"]').text()).toBe('SMTP verification failed')
+    expect(dialog.get('[role="status"]').text()).toContain('admin.userMail.queuePaused')
+
+    await resume.trigger('click')
+    await flushPromises()
+    expect(dialog.find('[role="status"]').exists()).toBe(false)
+    expect(dialog.find('[role="alert"]').exists()).toBe(false)
+    dialog.unmount()
+  })
+
+  it('refreshes pause state with selected-job polling and stops polling after close', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const job = {
+      id: 'job-1', subject: 'Service update', created_at: '2026-11-29T08:00:00Z', is_test: false,
+      pending: 1, accepted: 0, failed: 0, skipped: 0, uncertain: 0,
+    }
+    listUserMail.mockResolvedValue({ items: [job], page: 1, pages: 1 })
+    getUserMail.mockResolvedValue({
+      ...job,
+      recipients: [{ user_id: 7, email: 'user@example.test', status: 'pending' }],
+    })
+    const dialog = mountDialog({ selectedUserIds: [], filters: {} })
+    try {
+      const history = dialog.findAll('button').find(button => button.text() === 'admin.userMail.history')!
+      await history.trigger('click')
+      await flushPromises()
+      const jobButton = dialog.findAll('button').find(button => button.text().includes(job.subject))!
+      await jobButton.trigger('click')
+      await flushPromises()
+
+      getUserMailQueueStatus.mockResolvedValue({ paused: true })
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(dialog.get('[role="status"]').text()).toContain('admin.userMail.queuePaused')
+      const recipient = dialog.findAll('li').find(row => row.text().includes('user@example.test'))
+      expect(recipient?.text()).toContain('admin.userMail.status.pending')
+    } finally {
+      dialog.unmount()
+      const statusCalls = getUserMailQueueStatus.mock.calls.length
+      await vi.advanceTimersByTimeAsync(5000)
+      vi.useRealTimers()
+      expect(getUserMailQueueStatus).toHaveBeenCalledTimes(statusCalls)
+    }
   })
 })
