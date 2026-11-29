@@ -131,6 +131,53 @@ func TestAdminUserMailPostgresReusesSessionAndPausesAfterAuthenticationFailure(t
 	}
 }
 
+func TestAdminUserMailPostgresRetriesOnlyFailedRecipientsInSelectedJob(t *testing.T) {
+	db := setupUserMailPostgres(t)
+	ctx := t.Context()
+	service := &AdminUserMailService{db: db}
+	jobID, otherID := uuid.New(), uuid.New()
+	initial := []string{"accepted", "failed", "uncertain", "skipped", "pending", "sending", "failed"}
+	recipients := make([]AdminUserMailRecipient, 0, len(initial))
+	for i := range initial {
+		id := int64(i + 1)
+		recipients = append(recipients, AdminUserMailRecipient{UserID: id, Email: fmt.Sprintf("user%d@example.test", id)})
+	}
+	require.NoError(t, service.insertJob(ctx, 99, jobID, "Selected job", "<p>First</p>", false, recipients))
+	require.NoError(t, service.insertJob(ctx, 99, otherID, "Other job", "<p>Second</p>", false, recipients[:1]))
+	for i, status := range initial {
+		_, err := db.ExecContext(ctx, `UPDATE admin_user_mail_recipients
+			SET status = $3, started_at = now(), reason = 'previous_outcome' WHERE job_id = $1 AND user_id = $2`,
+			jobID, recipients[i].UserID, status)
+		require.NoError(t, err)
+	}
+	_, err := db.ExecContext(ctx, `UPDATE admin_user_mail_recipients SET status = 'failed' WHERE job_id = $1`, otherID)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `INSERT INTO settings (key,value) VALUES ($1,'535')`, adminUserMailPauseKey)
+	require.NoError(t, err)
+
+	job, err := service.RetryFailed(ctx, jobID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"accepted", "pending", "uncertain", "skipped", "pending", "sending", "pending"}, userMailStatuses(job))
+	require.Zero(t, job.Failed)
+	require.EqualValues(t, 4, job.Pending)
+	require.Empty(t, job.Recipients[1].Reason)
+	require.Equal(t, "previous_outcome", job.Recipients[2].Reason)
+	var resetCount int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM admin_user_mail_recipients
+		WHERE job_id = $1 AND started_at IS NULL`, jobID).Scan(&resetCount))
+	require.Equal(t, 2, resetCount)
+
+	repeated, err := service.RetryFailed(ctx, jobID)
+	require.NoError(t, err)
+	require.Equal(t, job, repeated)
+	other, err := service.Get(ctx, otherID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"failed"}, userMailStatuses(other))
+	attempt, err := service.claim(ctx)
+	require.NoError(t, err)
+	require.Nil(t, attempt, "paused queue must leave retried recipients pending")
+}
+
 func userMailStatuses(detail AdminUserMailJobDetail) []string {
 	statuses := make([]string, len(detail.Recipients))
 	for i, recipient := range detail.Recipients {

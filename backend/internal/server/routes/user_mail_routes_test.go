@@ -23,6 +23,7 @@ func TestUserMailQueueRoutesDenyRestrictedAdminKeys(t *testing.T) {
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodGet, "/queue-status"},
 		{http.MethodPost, "/resume"},
+		{http.MethodPost, "/12cd11db-200e-4b35-9cec-189bb27a2e55/retry-failed"},
 	} {
 		t.Run(tc.method+tc.path, func(t *testing.T) {
 			path := "/api/v1/admin/user-mail" + tc.path

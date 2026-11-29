@@ -195,6 +195,15 @@ func (s *AdminUserMailService) Retry(ctx context.Context, id uuid.UUID, userID i
 	return s.Get(ctx, id)
 }
 
+func (s *AdminUserMailService) RetryFailed(ctx context.Context, id uuid.UUID) (AdminUserMailJobDetail, error) {
+	_, err := s.db.ExecContext(ctx, `UPDATE admin_user_mail_recipients
+		SET status = 'pending', started_at = NULL, reason = '' WHERE job_id = $1 AND status = 'failed'`, id)
+	if err != nil {
+		return AdminUserMailJobDetail{}, err
+	}
+	return s.Get(ctx, id)
+}
+
 type adminUserMailAttempt struct {
 	JobID   uuid.UUID
 	UserID  int64

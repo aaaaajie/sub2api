@@ -1,14 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UserMailDialog from '../UserMailDialog.vue'
+import type { UserMailJobDetail } from '@/api/admin/userMail'
 
-const { getUserMail, getUserMailQueueStatus, listUserMail, previewUserMail, queueUserMail, resumeUserMailQueue } = vi.hoisted(() => ({
+const {
+  getUserMail, getUserMailQueueStatus, listUserMail, previewUserMail, queueUserMail,
+  resumeUserMailQueue, retryFailedUserMailRecipients, retryUserMailRecipient,
+} = vi.hoisted(() => ({
   getUserMail: vi.fn(),
   getUserMailQueueStatus: vi.fn(),
   listUserMail: vi.fn(),
   previewUserMail: vi.fn(),
   queueUserMail: vi.fn(),
   resumeUserMailQueue: vi.fn(),
+  retryFailedUserMailRecipients: vi.fn(),
+  retryUserMailRecipient: vi.fn(),
 }))
 
 vi.mock('@/api/admin/userMail', () => ({
@@ -18,7 +24,8 @@ vi.mock('@/api/admin/userMail', () => ({
   previewUserMail,
   queueUserMail,
   resumeUserMailQueue,
-  retryUserMailRecipient: vi.fn(),
+  retryFailedUserMailRecipients,
+  retryUserMailRecipient,
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -57,6 +64,8 @@ describe('user mail recipient scopes', () => {
     previewUserMail.mockReset()
     queueUserMail.mockReset()
     resumeUserMailQueue.mockReset()
+    retryFailedUserMailRecipients.mockReset()
+    retryUserMailRecipient.mockReset()
     getUserMailQueueStatus.mockResolvedValue({ paused: false })
     previewUserMail.mockResolvedValue({ html: '<p>维护时间</p>', user_ids: [7], skipped: 0 })
   })
@@ -153,6 +162,55 @@ describe('user mail recipient scopes', () => {
       await vi.advanceTimersByTimeAsync(5000)
       vi.useRealTimers()
       expect(getUserMailQueueStatus).toHaveBeenCalledTimes(statusCalls)
+    }
+  })
+
+  it('requeues all failed recipients in one request and shows them as pending while paused', async () => {
+    const job: UserMailJobDetail = {
+      id: 'job-1', subject: 'Service update', created_at: '2026-11-29T08:00:00Z', is_test: false,
+      pending: 0, accepted: 1, failed: 2, skipped: 0, uncertain: 0,
+      recipients: [
+        { user_id: 7, email: 'first@example.test', status: 'failed' },
+        { user_id: 8, email: 'second@example.test', status: 'failed' },
+        { user_id: 9, email: 'accepted@example.test', status: 'accepted' },
+      ],
+    }
+    getUserMailQueueStatus.mockResolvedValue({ paused: true })
+    listUserMail.mockResolvedValue({ items: [job], page: 1, pages: 1 })
+    getUserMail.mockResolvedValue(job)
+
+    let finishRetry!: (result: UserMailJobDetail) => void
+    retryFailedUserMailRecipients.mockReturnValue(new Promise<UserMailJobDetail>(resolve => { finishRetry = resolve }))
+    const dialog = mountDialog({ selectedUserIds: [], filters: {} })
+    const button = (label: string) => dialog.findAll('button').find(item => item.text() === label)!
+    try {
+      await button('admin.userMail.history').trigger('click')
+      await flushPromises()
+      await dialog.findAll('button').find(item => item.text().includes(job.subject))!.trigger('click')
+      await flushPromises()
+
+      await button('admin.userMail.retryFailed').trigger('click')
+      expect(retryFailedUserMailRecipients).toHaveBeenCalledTimes(1)
+      expect(retryFailedUserMailRecipients).toHaveBeenCalledWith(job.id)
+      expect(button('admin.userMail.retryingFailed').element.disabled).toBe(true)
+      const individualRetry = button('admin.userMail.retry')
+      expect(individualRetry.element.disabled).toBe(true)
+      await individualRetry.trigger('click')
+      expect(retryUserMailRecipient).not.toHaveBeenCalled()
+
+      finishRetry({
+        ...job,
+        pending: 2,
+        failed: 0,
+        recipients: job.recipients.map(row => row.status === 'failed' ? { ...row, status: 'pending' } : row),
+      })
+      await flushPromises()
+      expect(dialog.findAll('button').some(item => item.text() === 'admin.userMail.retryFailed')).toBe(false)
+      expect(dialog.get('[role="status"]').text()).toContain('admin.userMail.queuePaused')
+      expect(dialog.text()).toContain('admin.userMail.status.pending 2')
+      expect(dialog.text()).toContain('admin.userMail.status.accepted 1')
+    } finally {
+      dialog.unmount()
     }
   })
 })
