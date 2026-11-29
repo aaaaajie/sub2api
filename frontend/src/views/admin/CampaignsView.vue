@@ -162,9 +162,7 @@
             </div>
           </div>
         </fieldset>
-        <div class="rounded-xl bg-gray-50 p-3 text-xs leading-relaxed text-gray-600 dark:bg-dark-700/50 dark:text-dark-300">
-          {{ t(`campaigns.rules.${draft.type}.summary`) }} {{ t(`campaigns.rules.${draft.type}.details`) }}
-        </div>
+        <CampaignPromoCopy :type="draft.type" class="rounded-xl bg-gray-50 p-3 text-xs text-gray-700 dark:bg-dark-700/50 dark:text-dark-200" />
         <p v-if="formError" class="text-sm text-red-700 dark:text-red-300" role="alert">{{ formError }}</p>
       </form>
       <template #footer>
@@ -192,6 +190,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import CampaignPromoCopy from '@/components/common/CampaignPromoCopy.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Pagination from '@/components/common/Pagination.vue'

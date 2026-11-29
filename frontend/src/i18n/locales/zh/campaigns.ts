@@ -50,13 +50,16 @@ export default {
   userLoadFailed: '活动信息加载失败。',
   retry: '重试',
   ownRewards: '近期活动奖励',
+  entryLabel: '参与入口',
   rules: {
     first_invite_recharge: {
-      amount: '$0.30',
-      amountCaption: '双方各得站内余额',
-      summary: '好友在活动期间通过邀请链接或邀请码注册，并在注册后 7 天内完成首笔实付满 ¥10 的在线余额充值。',
+      headline: '邀请好友来 SecAPI，好友首充满 ¥10 人民币，双方各得 $0.30 美元！',
+      summary: '打开 SecAPI 的「邀请返利」，复制你的专属链接发给好友。好友在活动期间通过链接注册，并在注册后 7 天内完成首笔实付满 ¥10 的在线余额充值，你和好友就会各获得 ',
+      reward: '$0.30 站内余额',
+      summaryEnd: '。你的常规邀请返利照常到账。',
+      entry: '登录 SecAPI → 点击头像 → 邀请返利 → 复制邀请链接',
       personalSummary: '在期限内完成首笔实付满 ¥10 的在线余额充值，你和邀请人各得 $0.30 站内余额。',
-      details: '邀请人还可获得常规返利。若退款后首笔实付低于 ¥10，将收回双方的活动赠额。',
+      refundNotice: '若退款后首笔实付低于 ¥10，将收回双方的活动赠额。',
     },
   },
   errors: {

@@ -5,23 +5,15 @@
   </div>
 
   <div v-else-if="campaigns" class="space-y-4">
-    <section v-if="campaigns.campaign" class="card overflow-hidden">
-      <div class="grid sm:grid-cols-[10rem_minmax(0,1fr)]">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 bg-gray-50 px-5 py-4 dark:border-dark-700 dark:bg-dark-800 sm:flex-col sm:items-start sm:justify-center sm:border-b-0 sm:border-r sm:px-6 sm:py-5">
-          <span class="text-3xl font-semibold leading-tight tracking-tight text-gray-900 tabular-nums dark:text-white">{{ t(`campaigns.rules.${campaigns.campaign.type}.amount`) }}</span>
-          <span class="text-xs text-gray-600 dark:text-dark-300">{{ t(`campaigns.rules.${campaigns.campaign.type}.amountCaption`) }}</span>
-        </div>
-        <div class="min-w-0 px-5 py-5 sm:px-6">
-          <h3 class="break-words text-base font-semibold text-gray-900 dark:text-white">{{ campaigns.campaign.name }}</h3>
-          <p class="mt-1.5 text-sm leading-relaxed text-gray-700 dark:text-dark-200">{{ t(`campaigns.rules.${campaigns.campaign.type}.summary`) }}</p>
-          <p class="mt-1.5 text-xs leading-relaxed text-gray-500 dark:text-dark-400">{{ t(`campaigns.rules.${campaigns.campaign.type}.details`) }}</p>
-          <p class="mt-3 inline-flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-dark-400">
-            <Icon name="calendar" size="xs" aria-hidden="true" />
-            <span>{{ t('campaigns.schedule', { start: formatCampaignTime(campaigns.campaign.starts_at), end: formatCampaignTime(campaigns.campaign.ends_at) }) }}</span>
-            <span>{{ t('campaigns.timeZone') }}</span>
-          </p>
-        </div>
-      </div>
+    <section v-if="campaigns.campaign" class="card px-5 py-5 sm:px-6">
+      <h3 class="break-words text-base font-semibold text-gray-900 dark:text-white">{{ campaigns.campaign.name }}</h3>
+      <CampaignPromoCopy :type="campaigns.campaign.type" class="mt-2 text-sm text-gray-700 dark:text-dark-200" />
+      <p class="mt-3 text-xs leading-relaxed text-gray-500 dark:text-dark-400">{{ t(`campaigns.rules.${campaigns.campaign.type}.refundNotice`) }}</p>
+      <p class="mt-2 inline-flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-dark-400">
+        <Icon name="calendar" size="xs" aria-hidden="true" />
+        <span>{{ t('campaigns.schedule', { start: formatCampaignTime(campaigns.campaign.starts_at), end: formatCampaignTime(campaigns.campaign.ends_at) }) }}</span>
+        <span>{{ t('campaigns.timeZone') }}</span>
+      </p>
     </section>
 
     <section v-if="campaigns.eligible_campaign && campaigns.eligible_until" class="card px-5 py-4">
@@ -66,6 +58,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { campaignsAPI, type UserCampaigns } from '@/api/campaigns'
+import CampaignPromoCopy from '@/components/common/CampaignPromoCopy.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatCampaignTime } from '@/utils/campaignTime'
 import { formatCurrency } from '@/utils/format'

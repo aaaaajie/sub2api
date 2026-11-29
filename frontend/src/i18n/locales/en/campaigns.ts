@@ -50,13 +50,16 @@ export default {
   userLoadFailed: 'Could not load campaign information.',
   retry: 'Retry',
   ownRewards: 'Recent campaign rewards',
+  entryLabel: 'How to join',
   rules: {
     first_invite_recharge: {
-      amount: '$0.30',
-      amountCaption: 'Site credit for each person',
-      summary: 'Your friend signs up during the campaign with your link or code and pays at least ¥10 on their first online balance top-up within 7 days of signing up.',
+      headline: 'Invite a friend to SecAPI. When they make a first top-up of at least ¥10 CNY, you each get $0.30 USD!',
+      summary: 'Open Affiliate Rebates in SecAPI, copy your personal link, and send it to a friend. If your friend signs up with the link during the campaign and pays at least ¥10 on their first online balance top-up within 7 days of signing up, you each receive ',
+      reward: '$0.30 in site credit',
+      summaryEnd: '. You also earn your regular referral rebate.',
+      entry: 'Sign in to SecAPI → Click your avatar → Affiliate Rebates → Copy Link',
       personalSummary: 'Pay at least ¥10 on your first online balance top-up by the deadline, and you and your inviter each receive $0.30 in site credit.',
-      details: 'The inviter also earns their regular rebate. A refund that brings the first payment below ¥10 triggers recovery of both campaign rewards.',
+      refundNotice: 'A refund that brings the first payment below ¥10 triggers recovery of both campaign rewards.',
     },
   },
   errors: {
