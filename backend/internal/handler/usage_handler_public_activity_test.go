@@ -29,7 +29,7 @@ func TestPublicActivityTrendReturnsOnlyRecentHourlyRelativeActivityValues(t *tes
 		{BucketStart: now.Add(-4 * time.Hour).Truncate(time.Hour), TotalTokens: 2_000},
 	}}
 	usageService := service.NewUsageService(usageRepo, nil, nil, nil)
-	usageHandler := NewUsageHandler(usageService, nil, nil, nil)
+	usageHandler := NewUsageHandler(usageService, nil, nil, nil, nil)
 	router := gin.New()
 	router.GET("/api/v1/public/recent-usage-activity", usageHandler.PublicActivityTrend)
 
@@ -62,7 +62,7 @@ func TestPublicActivityTrendReturnsOnlyRecentHourlyRelativeActivityValues(t *tes
 func TestPublicActivityTrendReturnsNoPointsWhenThereIsNoUsage(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	usageRepo := &dailyUsageRepoStub{}
-	usageHandler := NewUsageHandler(service.NewUsageService(usageRepo, nil, nil, nil), nil, nil, nil)
+	usageHandler := NewUsageHandler(service.NewUsageService(usageRepo, nil, nil, nil), nil, nil, nil, nil)
 	router := gin.New()
 	router.GET("/recent-usage-activity", usageHandler.PublicActivityTrend)
 	responseRecorder := httptest.NewRecorder()
