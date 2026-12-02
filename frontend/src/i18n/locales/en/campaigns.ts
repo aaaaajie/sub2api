@@ -51,6 +51,10 @@ export default {
   retry: 'Retry',
   pastRewards: 'Past campaign rewards',
   entryLabel: 'How to join',
+  dashboard: {
+    reward: 'You each get $0.30 when your friend tops up ¥10 or more for the first time',
+    action: 'Invite a friend',
+  },
   card: {
     description: 'Invite a friend to sign up and top up. Campaign credit is added to both balances, and you still earn your regular referral rebate.',
     copyInviteLink: 'Copy invite link',

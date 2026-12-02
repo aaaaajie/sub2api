@@ -3,15 +3,16 @@
     <section class="-mx-4 w-[calc(100%+2rem)] pb-8 md:-mx-6 md:w-[calc(100%+3rem)] lg:-mx-8 lg:w-[calc(100%+4rem)]" aria-labelledby="data-dashboard-title">
       <h2 id="data-dashboard-title" class="sr-only">{{ t('nav.dataDashboard') }}</h2>
       <div class="dashboard-first-screen">
-      <TokenConsumptionHero
-        :trend-data="trendData"
-        :range="selectedRange"
-        :granularity="granularity"
-        :loading="loading"
-        :error="loadError"
-        @retry="loadTrend"
-        @update:range="changeRange"
-      />
+        <TokenConsumptionHero
+          :trend-data="trendData"
+          :range="selectedRange"
+          :granularity="granularity"
+          :loading="loading"
+          :error="loadError"
+          @retry="loadTrend"
+          @update:range="changeRange"
+        />
+        <DashboardCampaignBanner />
       </div>
       <DataDashboardInsights />
     </section>
@@ -23,6 +24,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TokenConsumptionHero from '@/components/user/dashboard/TokenConsumptionHero.vue'
+import DashboardCampaignBanner from '@/components/user/dashboard/DashboardCampaignBanner.vue'
 import DataDashboardInsights from '@/components/user/dashboard/DataDashboardInsights.vue'
 import { usageAPI } from '@/api/usage'
 import type { TrendDataPoint } from '@/types'
