@@ -61,6 +61,14 @@ function withoutTrailingSlashes(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '')
 }
 
+export function ccSwitchCodexModelCatalogUrl(baseUrl: string): URL {
+  const url = new URL(baseUrl)
+  url.pathname = withoutTrailingSlashes(url.pathname).replace(/\/v1$/, '') + '/backend-api/codex/models'
+  url.search = ''
+  url.hash = ''
+  return url
+}
+
 export function resolveCcSwitchImportConfig(
   platform: GroupPlatform | undefined | null,
   clientType: CcSwitchClientType,
@@ -150,7 +158,7 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
 
   if (config.app === 'codex') {
     // This endpoint always returns a Codex manifest, including on initial discovery.
-    const catalogUrl = config.endpoint.replace(/\/v1$/, '') + '/backend-api/codex/models'
+    const catalogUrl = ccSwitchCodexModelCatalogUrl(config.endpoint).toString()
     const codexConfig = `model_provider = "sub2api"
 ${config.model ? `model = ${JSON.stringify(config.model)}\n` : ''}web_search = "live"
 

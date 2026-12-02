@@ -4,6 +4,8 @@ export interface CodexCatalogReasoningLevel {
 
 export interface CodexCatalogModel {
   slug: string
+  visibility?: unknown
+  supported_in_api?: unknown
   default_reasoning_level?: unknown
   supported_reasoning_levels?: CodexCatalogReasoningLevel[]
 }
@@ -13,19 +15,21 @@ function trimEffort(value: unknown): string {
   return value.trim()
 }
 
+export function normalizeCodexCatalogModels(models: unknown[]): CodexCatalogModel[] {
+  return models.flatMap((model) => {
+    if (typeof model !== 'object' || model === null || !('slug' in model)) return []
+    const slug = typeof model.slug === 'string' ? model.slug.trim() : ''
+    return slug ? [{ ...(model as CodexCatalogModel), slug }] : []
+  })
+}
+
 export function parseCodexCatalogModels(content: string | null | undefined): CodexCatalogModel[] {
   if (!content) return []
   try {
     const payload: unknown = JSON.parse(content)
     if (typeof payload !== 'object' || payload === null || !('models' in payload)) return []
     const models = (payload as { models?: unknown }).models
-    if (!Array.isArray(models)) return []
-    return models.flatMap((model) => {
-      if (typeof model !== 'object' || model === null || !('slug' in model)) return []
-      const slug = trimEffort((model as { slug?: unknown }).slug)
-      if (!slug) return []
-      return [{ ...(model as CodexCatalogModel), slug }]
-    })
+    return Array.isArray(models) ? normalizeCodexCatalogModels(models) : []
   } catch {
     return []
   }

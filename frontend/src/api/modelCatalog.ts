@@ -1,3 +1,6 @@
+import { ccSwitchCodexModelCatalogUrl } from '@/utils/ccswitchImport'
+import { normalizeCodexCatalogModels } from '@/utils/codexCatalogConfig'
+
 export class ModelCatalogError extends Error {
   constructor(
     public kind: 'http' | 'network' | 'invalid',
@@ -7,12 +10,19 @@ export class ModelCatalogError extends Error {
   ) { super(kind) }
 }
 
-export async function fetchModelCatalog(baseUrl: string, apiKey: string, signal?: AbortSignal): Promise<string[]> {
-  const url = new URL(baseUrl || window.location.origin)
-  const path = url.pathname.replace(/\/+$/, '')
-  url.pathname = `${path.endsWith('/v1') ? path : `${path}/v1`}/models`
-  url.search = ''
-  url.hash = ''
+export async function fetchModelCatalog(
+  baseUrl: string,
+  apiKey: string,
+  { signal, format = 'group' }: { signal?: AbortSignal; format?: 'group' | 'codex' } = {}
+): Promise<string[]> {
+  const base = baseUrl || window.location.origin
+  const url = format === 'codex' ? ccSwitchCodexModelCatalogUrl(base) : new URL(base)
+  if (format === 'group') {
+    const path = url.pathname.replace(/\/+$/, '')
+    url.pathname = `${path.endsWith('/v1') ? path : `${path}/v1`}/models`
+    url.search = ''
+    url.hash = ''
+  }
   let response: Response
   try {
     response = await fetch(url.toString(), {
@@ -34,6 +44,14 @@ export async function fetchModelCatalog(baseUrl: string, apiKey: string, signal?
     const safe = (value: unknown) => typeof value === 'string' && !/[<>]/.test(value)
       ? value.split(apiKey).join('[redacted]').replace(/sk-[\w-]+/g, '[redacted]').replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 300) : ''
     throw new ModelCatalogError('http', response.status, safe(nested.code ?? nested.type), safe(nested.message))
+  }
+  if (format === 'codex') {
+    if (!Array.isArray(object.models)) throw new ModelCatalogError('invalid')
+    const models = normalizeCodexCatalogModels(object.models)
+    if (object.models.length && !models.length) throw new ModelCatalogError('invalid')
+    return [...new Set(models
+      .filter(model => model.visibility === 'list' && model.supported_in_api !== false)
+      .map(model => model.slug))]
   }
   const records = Array.isArray(object.data) ? object.data : Array.isArray(object.models) ? object.models : null
   if (!records) throw new ModelCatalogError('invalid')

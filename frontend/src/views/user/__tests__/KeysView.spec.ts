@@ -332,7 +332,7 @@ describe('user KeysView column settings', () => {
     } as NonNullable<ApiKey['group']>
     listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      data: [{ id: 'gpt-6.2-astra' }, { id: 'gpt-6.2-sol' }],
+      models: [{ slug: 'gpt-6.2-astra', visibility: 'list' }, { slug: 'gpt-6.2-sol', visibility: 'list' }],
     }))))
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
     const wrapper = await mountView()
@@ -340,6 +340,7 @@ describe('user KeysView column settings', () => {
       await wrapper.get('button[aria-label="keys.importToCcSwitch"]').trigger('click')
       await flushPromises()
       await getButtonByText(wrapper, 'keys.ccsClientSelect.codex').trigger('click')
+      await flushPromises()
 
       const catalogSelect = wrapper.findAllComponents({ name: 'Select' })
         .find((select) => select.attributes('id') === 'ccs-default-model')!
@@ -363,6 +364,55 @@ describe('user KeysView column settings', () => {
     }
   })
 
+  it('CCS refreshes the catalog and ignores a stale response from the previous client', async () => {
+    const key = createApiKey()
+    key.group = { id: 1, name: 'Composite', platform: 'composite' } as NonNullable<ApiKey['group']>
+    listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    const groupCatalog = () => new Response(JSON.stringify({ data: [{ id: 'group-primary' }, { id: 'group-secondary' }] }))
+    const codexCatalog = () => new Response(JSON.stringify({ models: [{ slug: 'codex-primary', visibility: 'list' }] }))
+    let resolvePrevious!: (response: Response) => void
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(codexCatalog())
+      .mockResolvedValueOnce(groupCatalog())
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { resolvePrevious = resolve }))
+      .mockResolvedValueOnce(codexCatalog())
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = await mountView()
+    const catalogSelect = () => wrapper.findAllComponents({ name: 'Select' })
+      .find(select => select.attributes('id') === 'ccs-default-model')!
+    try {
+      await wrapper.get('button[aria-label="keys.importToCcSwitch"]').trigger('click')
+      expect(fetchMock).not.toHaveBeenCalled()
+      await getButtonByText(wrapper, 'keys.ccsClientSelect.codex').trigger('click')
+      await flushPromises()
+      expect(catalogSelect().props('modelValue')).toBe('codex-primary')
+
+      await getButtonByText(wrapper, 'keys.ccsClientSelect.claudeCode').trigger('click')
+      await flushPromises()
+      expect(catalogSelect().props('modelValue')).toBe('group-primary')
+      expect(catalogSelect().props('options')).toEqual([
+        { value: 'group-primary', label: 'group-primary' },
+        { value: 'group-secondary', label: 'group-secondary' },
+      ])
+
+      await getButtonByText(wrapper, 'keys.ccsClientSelect.deepSeekHarness').trigger('click')
+      expect(catalogSelect().props('options')).toEqual([])
+      expect(wrapper.get('[data-tour="ccs-confirm"]').attributes()).toHaveProperty('disabled')
+      await getButtonByText(wrapper, 'keys.ccsClientSelect.codex').trigger('click')
+      await flushPromises()
+      expect(fetchMock.mock.calls[2][1].signal.aborted).toBe(true)
+      resolvePrevious(groupCatalog())
+      await flushPromises()
+      expect(catalogSelect().props('modelValue')).toBe('codex-primary')
+      expect(catalogSelect().props('options')).toEqual([{ value: 'codex-primary', label: 'codex-primary' }])
+      expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+        '/backend-api/codex/models', '/v1/models', '/v1/models', '/backend-api/codex/models',
+      ])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('CCS shows the backend reason and clears it after retry', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'API_KEY_EXPIRED', message: 'Key expired' }), { status: 403 }))
@@ -370,6 +420,7 @@ describe('user KeysView column settings', () => {
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = await mountView()
     await wrapper.get('button[aria-label="keys.importToCcSwitch"]').trigger('click')
+    await getButtonByText(wrapper, 'keys.ccsClientSelect.claudeCode').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('API_KEY_EXPIRED: Key expired')
     await getButtonByText(wrapper, 'keys.ccsClientSelect.retryModels').trigger('click')
@@ -386,8 +437,10 @@ describe('user KeysView column settings', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ id: 'ds' }] }))))
     const wrapper = await mountView()
     await wrapper.get('button[aria-label="keys.importToCcSwitch"]').trigger('click')
+    await getButtonByText(wrapper, 'keys.ccsClientSelect.claudeCode').trigger('click')
     await wrapper.get('[data-test="close-dialog"]').trigger('click')
     await wrapper.get('button[aria-label="keys.importToCcSwitch"]').trigger('click')
+    await getButtonByText(wrapper, 'keys.ccsClientSelect.claudeCode').trigger('click')
     await flushPromises()
     finishOld(new Response(JSON.stringify({ message: 'stale error' }), { status: 403 }))
     await flushPromises()
