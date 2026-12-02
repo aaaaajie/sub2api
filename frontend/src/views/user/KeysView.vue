@@ -1143,6 +1143,7 @@
         <div v-if="selectedCcsClient && canLoadCcsModels" class="key-form">
           <label for="ccs-default-model" class="input-label">{{ t('keys.ccsClientSelect.defaultModel') }}</label>
           <Select
+            :key="selectedCcsClient"
             id="ccs-default-model"
             v-model="selectedCcsModel"
             :options="ccsModelOptions"
@@ -2175,12 +2176,9 @@ const importToCcswitch = (row: ApiKey) => {
   ccsModelOptions.value = []
   ccsModelsUnavailable.value = false
   showCcsClientSelect.value = true
-  if (canLoadCcsModels.value) {
-    void loadCcsModels(row)
-  }
 }
 
-const loadCcsModels = async (row: ApiKey) => {
+const loadCcsModels = async (row: ApiKey, clientType: CcSwitchClientType) => {
   const request = ++ccsModelsRequest
   ccsModelsController?.abort()
   ccsModelsController = new AbortController()
@@ -2190,7 +2188,10 @@ const loadCcsModels = async (row: ApiKey) => {
   ccsModelOptions.value = []
   selectedCcsModel.value = ''
   try {
-    const models = await fetchModelCatalog(publicSettings.value?.api_base_url || window.location.origin, row.key, ccsModelsController.signal)
+    const models = await fetchModelCatalog(publicSettings.value?.api_base_url || window.location.origin, row.key, {
+      signal: ccsModelsController.signal,
+      format: clientType === 'codex' ? 'codex' : 'group'
+    })
     if (request !== ccsModelsRequest || pendingCcsRow.value?.id !== row.id) return
     ccsModelOptions.value = models.map(model => ({ value: model, label: model }))
     ccsModelsUnavailable.value = models.length === 0
@@ -2249,14 +2250,17 @@ const executeCcsImport = (
 
 const handleCcsClientSelect = (clientType: CcSwitchClientType) => {
   const option = ccsClientOptions.value.find((item) => item.clientType === clientType)
-  if (!option || option.disabled) return
+  if (!pendingCcsRow.value || !option || option.disabled || selectedCcsClient.value === clientType) return
 
   selectedCcsClient.value = clientType
+  if (canLoadCcsModels.value) {
+    void loadCcsModels(pendingCcsRow.value, clientType)
+  }
 }
 
 const retryLoadCcsModels = () => {
-  if (pendingCcsRow.value) {
-    void loadCcsModels(pendingCcsRow.value)
+  if (pendingCcsRow.value && selectedCcsClient.value) {
+    void loadCcsModels(pendingCcsRow.value, selectedCcsClient.value)
   }
 }
 
