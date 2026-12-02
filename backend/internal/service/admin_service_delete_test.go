@@ -163,6 +163,10 @@ func (s *userRepoStub) GetLatestUsedAtByUserID(ctx context.Context, userID int64
 	panic("unexpected GetLatestUsedAtByUserID call")
 }
 
+func (s *userRepoStub) AdvanceAffiliateGuideStep(context.Context, int64, int) error {
+	panic("unexpected AdvanceAffiliateGuideStep call")
+}
+
 func (s *userRepoStub) UpdateUserLastActiveAt(ctx context.Context, userID int64, activeAt time.Time) error {
 	panic("unexpected UpdateUserLastActiveAt call")
 }

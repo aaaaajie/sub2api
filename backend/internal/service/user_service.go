@@ -44,6 +44,8 @@ var (
 	)
 )
 
+var ErrInvalidAffiliateGuideStep = infraerrors.BadRequest("INVALID_AFFILIATE_GUIDE_STEP", "affiliate guide step must be 1 or 2")
+
 const (
 	maxNotifyEmails      = 3 // Maximum number of notification emails per user
 	maxInlineAvatarBytes = 100 * 1024
@@ -151,6 +153,7 @@ type UserRepository interface {
 	GetLatestUsedAtByUserIDs(ctx context.Context, userIDs []int64) (map[int64]*time.Time, error)
 	GetLatestUsedAtByUserID(ctx context.Context, userID int64) (*time.Time, error)
 	UpdateUserLastActiveAt(ctx context.Context, userID int64, activeAt time.Time) error
+	AdvanceAffiliateGuideStep(ctx context.Context, userID int64, step int) error
 
 	UpdateBalance(ctx context.Context, id int64, amount float64) error
 	DeductBalance(ctx context.Context, id int64, amount float64) error
@@ -315,6 +318,14 @@ func (s *UserService) GetFirstAdmin(ctx context.Context) (*User, error) {
 		return nil, fmt.Errorf("get first admin: %w", err)
 	}
 	return admin, nil
+}
+
+// AdvanceAffiliateGuideStep records opening the avatar menu (1) or affiliate entry (2).
+func (s *UserService) AdvanceAffiliateGuideStep(ctx context.Context, userID int64, step int) error {
+	if step != 1 && step != 2 {
+		return ErrInvalidAffiliateGuideStep
+	}
+	return s.userRepo.AdvanceAffiliateGuideStep(ctx, userID, step)
 }
 
 // GetProfile 获取用户资料

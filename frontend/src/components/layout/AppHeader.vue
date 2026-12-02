@@ -139,10 +139,15 @@
 
         <!-- User Dropdown -->
         <div v-if="user" class="relative" ref="dropdownRef">
+          <span v-if="showAffiliateMenuItem && showAffiliateGuide" :id="affiliateGuideHintId" class="sr-only">
+            {{ t('nav.affiliateGuideHint') }}
+          </span>
           <button
             @click="toggleDropdown"
-            class="flex items-center justify-center rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
+            class="relative flex items-center justify-center rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
             :aria-label="t('common.userMenu')"
+            :aria-describedby="showAvatarGuide ? affiliateGuideHintId : undefined"
+            :aria-expanded="dropdownOpen"
           >
             <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl bg-gray-900 text-sm font-medium text-white shadow-sm dark:bg-gray-100 dark:text-gray-900">
               <img
@@ -153,6 +158,11 @@
               >
               <span v-else>{{ userInitials }}</span>
             </div>
+            <span
+              v-if="showAvatarGuide"
+              class="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white dark:ring-dark-950"
+              aria-hidden="true"
+            />
           </button>
 
           <!-- Dropdown Menu -->
@@ -230,13 +240,15 @@
                 </router-link>
 
                 <router-link
-                  v-if="!authStore.isSimpleMode && affiliateFeatureEnabled"
+                  v-if="showAffiliateMenuItem"
                   to="/affiliate"
-                  @click="closeDropdown"
+                  :aria-describedby="showAffiliateGuide ? affiliateGuideHintId : undefined"
+                  @click="openAffiliate"
                   class="dropdown-item"
                 >
                   <Icon name="users" size="sm" />
                   {{ t('nav.affiliate') }}
+                  <span v-if="showAffiliateGuide" class="ml-auto h-2 w-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
                 </router-link>
 
                 <a
@@ -326,7 +338,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, useId, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
@@ -361,7 +373,13 @@ const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const paymentFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.payment))
-const affiliateFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.affiliate))
+const showAffiliateMenuItem = computed(() => !authStore.isSimpleMode && isFeatureFlagEnabled(FeatureFlags.affiliate))
+const showAvatarGuide = computed(() => showAffiliateMenuItem.value && authStore.affiliateGuideStep === 0)
+const showAffiliateGuide = computed(() => {
+  const step = authStore.affiliateGuideStep
+  return step !== undefined && step < 2
+})
+const affiliateGuideHintId = useId()
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
@@ -455,10 +473,18 @@ function toggleTheme(event: MouseEvent) {
 
 function toggleDropdown() {
   dropdownOpen.value = !dropdownOpen.value
+  if (dropdownOpen.value && showAvatarGuide.value) {
+    void authStore.advanceAffiliateGuide(1)
+  }
 }
 
 function closeDropdown() {
   dropdownOpen.value = false
+}
+
+function openAffiliate() {
+  void authStore.advanceAffiliateGuide(2)
+  closeDropdown()
 }
 
 async function handleLogout() {

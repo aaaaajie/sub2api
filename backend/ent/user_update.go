@@ -446,6 +446,27 @@ func (_u *UserUpdate) AddRpmLimit(v int) *UserUpdate {
 	return _u
 }
 
+// SetAffiliateGuideStep sets the "affiliate_guide_step" field.
+func (_u *UserUpdate) SetAffiliateGuideStep(v int) *UserUpdate {
+	_u.mutation.ResetAffiliateGuideStep()
+	_u.mutation.SetAffiliateGuideStep(v)
+	return _u
+}
+
+// SetNillableAffiliateGuideStep sets the "affiliate_guide_step" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableAffiliateGuideStep(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetAffiliateGuideStep(*v)
+	}
+	return _u
+}
+
+// AddAffiliateGuideStep adds value to the "affiliate_guide_step" field.
+func (_u *UserUpdate) AddAffiliateGuideStep(v int) *UserUpdate {
+	_u.mutation.AddAffiliateGuideStep(v)
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *UserUpdate) AddAPIKeyIDs(ids ...int64) *UserUpdate {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -1115,6 +1136,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedRpmLimit(); ok {
 		_spec.AddField(user.FieldRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AffiliateGuideStep(); ok {
+		_spec.SetField(user.FieldAffiliateGuideStep, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliateGuideStep(); ok {
+		_spec.AddField(user.FieldAffiliateGuideStep, field.TypeInt, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2139,6 +2166,27 @@ func (_u *UserUpdateOne) AddRpmLimit(v int) *UserUpdateOne {
 	return _u
 }
 
+// SetAffiliateGuideStep sets the "affiliate_guide_step" field.
+func (_u *UserUpdateOne) SetAffiliateGuideStep(v int) *UserUpdateOne {
+	_u.mutation.ResetAffiliateGuideStep()
+	_u.mutation.SetAffiliateGuideStep(v)
+	return _u
+}
+
+// SetNillableAffiliateGuideStep sets the "affiliate_guide_step" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableAffiliateGuideStep(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetAffiliateGuideStep(*v)
+	}
+	return _u
+}
+
+// AddAffiliateGuideStep adds value to the "affiliate_guide_step" field.
+func (_u *UserUpdateOne) AddAffiliateGuideStep(v int) *UserUpdateOne {
+	_u.mutation.AddAffiliateGuideStep(v)
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *UserUpdateOne) AddAPIKeyIDs(ids ...int64) *UserUpdateOne {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -2838,6 +2886,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.AddedRpmLimit(); ok {
 		_spec.AddField(user.FieldRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AffiliateGuideStep(); ok {
+		_spec.SetField(user.FieldAffiliateGuideStep, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAffiliateGuideStep(); ok {
+		_spec.AddField(user.FieldAffiliateGuideStep, field.TypeInt, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{

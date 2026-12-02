@@ -2305,6 +2305,10 @@ func init() {
 	userDescRpmLimit := userFields[21].Descriptor()
 	// user.DefaultRpmLimit holds the default value on creation for the rpm_limit field.
 	user.DefaultRpmLimit = userDescRpmLimit.Default.(int)
+	// userDescAffiliateGuideStep is the schema descriptor for affiliate_guide_step field.
+	userDescAffiliateGuideStep := userFields[22].Descriptor()
+	// user.DefaultAffiliateGuideStep holds the default value on creation for the affiliate_guide_step field.
+	user.DefaultAffiliateGuideStep = userDescAffiliateGuideStep.Default.(int)
 	userallowedgroupFields := schema.UserAllowedGroup{}.Fields()
 	_ = userallowedgroupFields
 	// userallowedgroupDescCreatedAt is the schema descriptor for created_at field.

@@ -1104,6 +1104,10 @@ func (s *emailBindUserRepoStub) GetLatestUsedAtByUserID(context.Context, int64) 
 	return nil, nil
 }
 
+func (s *emailBindUserRepoStub) AdvanceAffiliateGuideStep(context.Context, int64, int) error {
+	panic("unexpected AdvanceAffiliateGuideStep call")
+}
+
 func (s *emailBindUserRepoStub) UpdateUserLastActiveAt(context.Context, int64, time.Time) error {
 	return nil
 }

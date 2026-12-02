@@ -3224,6 +3224,10 @@ func (r *oauthPendingFlowUserRepo) Update(ctx context.Context, user *service.Use
 	return nil
 }
 
+func (r *oauthPendingFlowUserRepo) AdvanceAffiliateGuideStep(context.Context, int64, int) error {
+	panic("unexpected AdvanceAffiliateGuideStep call")
+}
+
 func (r *oauthPendingFlowUserRepo) UpdateUserLastActiveAt(ctx context.Context, userID int64, activeAt time.Time) error {
 	return r.client.User.UpdateOneID(userID).SetLastActiveAt(activeAt).Exec(ctx)
 }

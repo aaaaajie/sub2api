@@ -9,6 +9,11 @@ const mockLogout = vi.fn()
 const mockGetCurrentUser = vi.fn()
 const mockRegister = vi.fn()
 const mockRefreshToken = vi.fn()
+const mockUpdateAffiliateGuide = vi.fn()
+
+vi.mock('@/api/user', () => ({
+  updateAffiliateGuide: (step: number) => mockUpdateAffiliateGuide(step),
+}))
 
 vi.mock('@/api', () => ({
   authAPI: {
@@ -61,6 +66,36 @@ describe('useAuthStore', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('tracks affiliate guide clicks per account even when updates arrive out of order', async () => {
+    const original = { ...fakeUser, affiliate_guide_step: 0 }
+    mockLogin.mockResolvedValue({ ...fakeAuthResponse, user: original })
+    const store = useAuthStore()
+    await store.login({ email: fakeUser.email, password: '123456' })
+
+    let finishAvatar!: () => void
+    mockUpdateAffiliateGuide
+      .mockReturnValueOnce(new Promise<void>(resolve => { finishAvatar = resolve }))
+      .mockResolvedValueOnce(undefined)
+    const avatar = store.advanceAffiliateGuide(1)
+    expect(store.affiliateGuideStep).toBe(1)
+    const affiliate = store.advanceAffiliateGuide(2)
+    expect(store.affiliateGuideStep).toBe(2)
+    await affiliate
+    finishAvatar()
+    await avatar
+    expect(store.affiliateGuideStep).toBe(2)
+    expect(mockUpdateAffiliateGuide.mock.calls).toEqual([[1], [2]])
+
+    mockGetCurrentUser.mockResolvedValue({ data: original })
+    await store.refreshUser()
+    expect(store.affiliateGuideStep).toBe(2)
+    expect(JSON.parse(localStorage.getItem('auth_user')!).affiliate_guide_step).toBe(2)
+
+    mockLogin.mockResolvedValue({ ...fakeAuthResponse, user: { ...fakeAdminUser, affiliate_guide_step: 0 } })
+    await store.login({ email: fakeAdminUser.email, password: '123456' })
+    expect(store.affiliateGuideStep).toBe(0)
   })
 
   // --- login ---

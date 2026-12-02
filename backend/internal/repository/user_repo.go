@@ -42,6 +42,14 @@ func newUserRepositoryWithSQL(client *dbent.Client, sqlq sqlExecutor) *userRepos
 	return &userRepository{client: client, sql: sqlq}
 }
 
+func (r *userRepository) AdvanceAffiliateGuideStep(ctx context.Context, userID int64, step int) error {
+	_, err := clientFromContext(ctx, r.client).User.Update().
+		Where(dbuser.IDEQ(userID), dbuser.DeletedAtIsNil(), dbuser.AffiliateGuideStepLT(step)).
+		SetAffiliateGuideStep(step).
+		Save(ctx)
+	return err
+}
+
 func (r *userRepository) Create(ctx context.Context, userIn *service.User) error {
 	return r.create(ctx, userIn, false, "")
 }

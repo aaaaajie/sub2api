@@ -4,8 +4,9 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, computed, readonly } from 'vue'
+import { ref, computed, readonly, shallowRef } from 'vue'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
+import { updateAffiliateGuide } from '@/api/user'
 import type {
   User,
   LoginRequest,
@@ -83,6 +84,7 @@ export const useAuthStore = defineStore('auth', () => {
   const tokenExpiresAt = ref<number | null>(null) // 过期时间戳（毫秒）
   const runMode = ref<'standard' | 'simple'>('standard')
   const pendingAuthSession = ref<PendingAuthSessionSummary | null>(null)
+  const affiliateGuideRequest = shallowRef<{ userId: number; step: 1 | 2 }>()
   let refreshIntervalId: ReturnType<typeof setInterval> | null = null
   let tokenRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null
 
@@ -98,8 +100,34 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isSimpleMode = computed(() => runMode.value === 'simple')
   const hasPendingAuthSession = computed(() => pendingAuthSession.value !== null)
+  const affiliateGuideStep = computed(() => {
+    const progress = user.value?.affiliate_guide_step
+    const request = affiliateGuideRequest.value
+    return progress !== undefined && request && request.userId === user.value?.id
+      ? Math.max(progress, request.step)
+      : progress
+  })
 
   // ==================== Actions ====================
+
+  async function advanceAffiliateGuide(step: 1 | 2): Promise<void> {
+    const userId = user.value?.id
+    const progress = affiliateGuideStep.value
+    if (!userId || progress === undefined || progress >= step) return
+    const request = { userId, step }
+    affiliateGuideRequest.value = request
+    try {
+      await updateAffiliateGuide(step)
+      if (user.value?.id === userId && (user.value.affiliate_guide_step ?? 0) < step) {
+        user.value.affiliate_guide_step = step
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user.value))
+      }
+    } catch {
+      // Leave an unconfirmed step available for retry.
+    } finally {
+      if (affiliateGuideRequest.value === request) affiliateGuideRequest.value = undefined
+    }
+  }
 
   /**
    * Initialize auth state from localStorage
@@ -443,6 +471,10 @@ export const useAuthStore = defineStore('auth', () => {
         runMode.value = response.data.run_mode
       }
       const { run_mode: _run_mode, ...userData } = response.data
+      const progress = user.value?.id === userData.id ? user.value?.affiliate_guide_step : undefined
+      if (progress !== undefined && progress > (userData.affiliate_guide_step ?? -1)) {
+        userData.affiliate_guide_step = progress
+      }
       user.value = userData
 
       // Update localStorage
@@ -472,6 +504,7 @@ export const useAuthStore = defineStore('auth', () => {
     refreshTokenValue.value = null
     tokenExpiresAt.value = null
     user.value = null
+    affiliateGuideRequest.value = undefined
     localStorage.removeItem(AUTH_TOKEN_KEY)
     localStorage.removeItem(AUTH_USER_KEY)
     localStorage.removeItem(REFRESH_TOKEN_KEY)
@@ -500,6 +533,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     isSimpleMode,
     hasPendingAuthSession,
+    affiliateGuideStep,
 
     // Actions
     login,
@@ -510,6 +544,7 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     checkAuth,
     refreshUser,
+    advanceAffiliateGuide,
     setPendingAuthSession,
     clearPendingAuthSession
   }
