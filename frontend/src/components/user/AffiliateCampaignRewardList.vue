@@ -13,8 +13,8 @@
         </p>
       </div>
       <div class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm tabular-nums">
-        <span class="font-medium" :class="compact ? 'reward-credit' : 'text-gray-900 dark:text-white'">+{{ formatCurrency(reward.amount_usd) }}</span>
-        <span v-if="reward.recovered_usd > 0" class="reward-description text-gray-500 dark:text-dark-400">−{{ formatCurrency(reward.recovered_usd) }}</span>
+        <span class="font-medium text-emerald-700 dark:text-emerald-400">+{{ formatCurrency(reward.amount_usd) }}</span>
+        <span v-if="reward.recovered_usd > 0" class="font-medium text-red-700 dark:text-red-400">−{{ formatCurrency(reward.recovered_usd) }}</span>
         <span class="reward-description text-xs text-gray-500 dark:text-dark-400">{{ t(`campaigns.rewardStatuses.${reward.status}`) }}</span>
       </div>
     </li>
@@ -38,9 +38,5 @@ const { t } = useI18n()
 
 .reward-list-compact .reward-description {
   color: var(--campaign-muted);
-}
-
-.reward-credit {
-  color: var(--campaign-credit);
 }
 </style>
