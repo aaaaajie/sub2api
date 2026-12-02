@@ -51,6 +51,18 @@ export default {
   retry: 'Retry',
   ownRewards: 'Recent campaign rewards',
   entryLabel: 'How to join',
+  card: {
+    description: 'Invite a friend to sign up and top up. Campaign credit is added to both balances, and you still earn your regular referral rebate.',
+    copyInviteLink: 'Copy invite link',
+    yourReward: 'You receive',
+    friendReward: 'Your friend receives',
+    siteCredit: 'Site credit',
+    steps: {
+      share: { title: 'Share your link', description: 'Send your personal invite link to a friend' },
+      signup: { title: 'Friend signs up', description: 'They register through your link during the campaign' },
+      topup: { title: 'First top-up', description: 'They pay at least ¥10 on their first online balance top-up within 7 days of signing up' },
+    },
+  },
   rules: {
     first_invite_recharge: {
       headline: 'Invite a friend to SecAPI. When they make a first top-up of at least ¥10 CNY, you each get $0.30 USD!',

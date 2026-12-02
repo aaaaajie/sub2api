@@ -44,7 +44,7 @@
           </div>
         </div>
 
-        <AffiliateCampaigns />
+        <AffiliateCampaigns @copy-invite-link="copyInviteLink" />
 
         <div class="card p-6">
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('affiliate.title') }}</h3>
