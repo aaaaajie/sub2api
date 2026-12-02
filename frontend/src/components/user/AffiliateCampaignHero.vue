@@ -40,6 +40,32 @@
       </li>
     </ol>
 
+    <div
+      v-if="personalDeadline || rewards.length"
+      class="campaign-activity"
+      :class="{ 'campaign-activity-split': personalDeadline && rewards.length }"
+    >
+      <div v-if="personalDeadline" class="campaign-personal">
+        <span class="campaign-step-icon"><Icon name="clock" size="sm" aria-hidden="true" /></span>
+        <div>
+          <h4>{{ t('campaigns.personal') }}</h4>
+          <p>{{ t('campaigns.personalDeadline', { time: formatCampaignTime(personalDeadline) }) }}</p>
+        </div>
+      </div>
+      <div v-if="rewards.length" class="min-w-0">
+        <h4 :id="rewardsTitleId">{{ t('campaigns.card.recentRewards') }}</h4>
+        <div
+          class="campaign-reward-history"
+          :class="{ 'campaign-reward-scroll': rewards.length > 4 }"
+          :role="rewards.length > 4 ? 'region' : undefined"
+          :aria-labelledby="rewards.length > 4 ? rewardsTitleId : undefined"
+          :tabindex="rewards.length > 4 ? 0 : undefined"
+        >
+          <AffiliateCampaignRewardList :rewards="rewards" compact />
+        </div>
+      </div>
+    </div>
+
     <footer class="campaign-details">
       <p>
         <Icon name="calendar" size="sm" aria-hidden="true" />
@@ -56,14 +82,16 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Campaign } from '@/api/campaigns'
+import type { Campaign, CampaignReward } from '@/api/campaigns'
 import Icon from '@/components/icons/Icon.vue'
 import { formatCampaignTime } from '@/utils/campaignTime'
+import AffiliateCampaignRewardList from './AffiliateCampaignRewardList.vue'
 
-defineProps<{ campaign: Campaign }>()
+defineProps<{ campaign: Campaign; personalDeadline?: string; rewards: CampaignReward[] }>()
 const emit = defineEmits<{ copyInviteLink: [] }>()
 const { t } = useI18n()
 const titleId = useId()
+const rewardsTitleId = useId()
 const rewardAmount = '$0.30'
 const steps = [
   { key: 'share', icon: 'link' },
@@ -343,6 +371,54 @@ const steps = [
   color: var(--campaign-muted);
   font-size: 0.75rem;
   line-height: 1.5;
+}
+
+.campaign-activity {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 2rem;
+  margin-inline: clamp(1rem, 3vw, 2.5rem);
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--campaign-line);
+}
+
+.campaign-activity h4 {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.campaign-personal {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.campaign-personal p {
+  margin-top: 0.25rem;
+  color: var(--campaign-muted);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.campaign-reward-history {
+  margin-top: 0.12rem;
+}
+
+.campaign-reward-scroll {
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.campaign-reward-scroll:focus-visible {
+  outline: 2px solid var(--campaign-accent);
+  outline-offset: 3px;
+}
+
+@media (min-width: 768px) {
+  .campaign-activity-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  }
 }
 
 .campaign-details {

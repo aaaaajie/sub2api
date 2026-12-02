@@ -147,6 +147,60 @@ describe('AffiliateView', () => {
     )
   })
 
+  it('shows current campaign activity in the hero and keeps same-name historical rewards separate', async () => {
+    const campaign = {
+      id: 1,
+      name: 'Referral campaign',
+      type: 'first_invite_recharge',
+      status: 'active',
+      starts_at: '2026-11-29T12:49:00Z',
+      ends_at: '2026-12-29T12:37:00Z',
+    }
+    getUserCampaigns.mockResolvedValue({
+      campaign,
+      eligible_campaign: campaign,
+      eligible_until: '2026-12-15T16:30:00Z',
+      rewards: [
+        {
+          id: 1,
+          campaign_id: campaign.id,
+          campaign_name: campaign.name,
+          role: 'inviter',
+          amount_usd: 0.3,
+          recovered_usd: 0,
+          status: 'issued',
+          credited_at: '2026-12-02T00:00:00Z',
+        },
+        {
+          id: 2,
+          campaign_id: 2,
+          campaign_name: campaign.name,
+          role: 'invitee',
+          amount_usd: 0.3,
+          recovered_usd: 0.3,
+          status: 'recovered',
+          credited_at: '2026-11-02T00:00:00Z',
+        },
+      ],
+    })
+    const wrapper = mount(AffiliateView, {
+      global: { stubs: { AppLayout: { template: '<main><slot /></main>' }, Icon: true } },
+    })
+    await flushPromises()
+
+    const hero = wrapper.get('.campaign-hero')
+    expect(hero.text()).toContain('campaigns.personalDeadline')
+    expect(hero.text()).toContain('campaigns.card.recentRewards')
+    expect(hero.text()).toContain('campaigns.role.inviter')
+    expect(hero.text()).not.toContain('campaigns.role.invitee')
+    expect(hero.text()).not.toContain('campaigns.pastRewards')
+
+    const history = wrapper.findAll('section').find((section) => section.text().includes('campaigns.pastRewards'))
+    expect(history?.text()).toContain('campaigns.role.invitee')
+    expect(history?.text()).not.toContain('campaigns.role.inviter')
+    expect(history?.text()).not.toContain('campaigns.personalDeadline')
+  })
+
   it('shows a personal deadline and previous reward after enrollment closes', async () => {
     getUserCampaigns.mockResolvedValue({
       campaign: null,
@@ -154,6 +208,7 @@ describe('AffiliateView', () => {
       eligible_until: '2026-12-15T16:30:00Z',
       rewards: [{
         id: 1,
+        campaign_id: 1,
         campaign_name: 'Earlier campaign',
         role: 'inviter',
         amount_usd: 0.3,

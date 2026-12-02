@@ -49,7 +49,7 @@ export default {
   personalDeadline: 'Complete your first top-up before {time} Beijing time.',
   userLoadFailed: 'Could not load campaign information.',
   retry: 'Retry',
-  ownRewards: 'Recent campaign rewards',
+  pastRewards: 'Past campaign rewards',
   entryLabel: 'How to join',
   card: {
     description: 'Invite a friend to sign up and top up. Campaign credit is added to both balances, and you still earn your regular referral rebate.',
@@ -57,6 +57,7 @@ export default {
     yourReward: 'You receive',
     friendReward: 'Your friend receives',
     siteCredit: 'Site credit',
+    recentRewards: 'Rewards from this campaign',
     steps: {
       share: { title: 'Share your link', description: 'Send your personal invite link to a friend' },
       signup: { title: 'Friend signs up', description: 'They register through your link during the campaign' },
