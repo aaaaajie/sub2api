@@ -124,6 +124,13 @@ func (s *userHandlerRepoStub) GetLatestUsedAtByUserIDs(context.Context, []int64)
 func (s *userHandlerRepoStub) GetLatestUsedAtByUserID(context.Context, int64) (*time.Time, error) {
 	return nil, nil
 }
+func (s *userHandlerRepoStub) AdvanceAffiliateGuideStep(_ context.Context, userID int64, step int) error {
+	if s.user.ID != userID {
+		return service.ErrUserNotFound
+	}
+	s.user.AffiliateGuideStep = max(s.user.AffiliateGuideStep, step)
+	return nil
+}
 func (s *userHandlerRepoStub) UpdateUserLastActiveAt(_ context.Context, _ int64, activeAt time.Time) error {
 	if s.user != nil {
 		s.user.LastActiveAt = &activeAt
@@ -155,6 +162,34 @@ func (s *userHandlerRepoStub) UnbindUserAuthProvider(_ context.Context, _ int64,
 	}
 	s.identities = append([]service.UserAuthIdentityRecord(nil), filtered...)
 	return nil
+}
+
+func TestUserHandlerAdvanceAffiliateGuide(t *testing.T) {
+	repo := &userHandlerRepoStub{user: &service.User{ID: 1}}
+	h := NewUserHandler(service.NewUserService(repo, nil, nil, nil), nil, nil, nil, nil, nil)
+	for _, tc := range []struct {
+		body   string
+		userID int64
+		status int
+		step   int
+	}{
+		{`{"step":1}`, 0, http.StatusUnauthorized, 0},
+		{`{}`, 1, http.StatusBadRequest, 0},
+		{`{"step":3}`, 1, http.StatusBadRequest, 0},
+		{`{"step":1}`, 1, http.StatusOK, 1},
+		{`{"step":2}`, 1, http.StatusOK, 2},
+		{`{"step":1}`, 1, http.StatusOK, 2},
+	} {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPut, "/api/v1/user/aff/guide", bytes.NewBufferString(tc.body))
+		if tc.userID != 0 {
+			c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: tc.userID})
+		}
+		h.AdvanceAffiliateGuide(c)
+		require.Equal(t, tc.status, recorder.Code, recorder.Body.String())
+		require.Equal(t, tc.step, repo.user.AffiliateGuideStep)
+	}
 }
 
 func TestUserHandlerUpdateProfileReturnsAvatarURL(t *testing.T) {

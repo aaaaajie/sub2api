@@ -65,6 +65,7 @@ export interface UserProfileSourceContext {
 
 export interface User {
   id: number
+  affiliate_guide_step?: 0 | 1 | 2
   username: string
   email: string
   avatar_url?: string | null

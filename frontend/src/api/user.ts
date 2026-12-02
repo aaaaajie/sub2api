@@ -28,6 +28,10 @@ export async function getProfile(): Promise<User> {
   return data
 }
 
+export async function updateAffiliateGuide(step: 1 | 2): Promise<void> {
+  await apiClient.put('/user/aff/guide', { step })
+}
+
 /**
  * Update current user profile
  * @param profile - Profile data to update

@@ -368,6 +368,20 @@ func (_c *UserCreate) SetNillableRpmLimit(v *int) *UserCreate {
 	return _c
 }
 
+// SetAffiliateGuideStep sets the "affiliate_guide_step" field.
+func (_c *UserCreate) SetAffiliateGuideStep(v int) *UserCreate {
+	_c.mutation.SetAffiliateGuideStep(v)
+	return _c
+}
+
+// SetNillableAffiliateGuideStep sets the "affiliate_guide_step" field if the given value is not nil.
+func (_c *UserCreate) SetNillableAffiliateGuideStep(v *int) *UserCreate {
+	if v != nil {
+		_c.SetAffiliateGuideStep(*v)
+	}
+	return _c
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_c *UserCreate) AddAPIKeyIDs(ids ...int64) *UserCreate {
 	_c.mutation.AddAPIKeyIDs(ids...)
@@ -674,6 +688,10 @@ func (_c *UserCreate) defaults() error {
 		v := user.DefaultRpmLimit
 		_c.mutation.SetRpmLimit(v)
 	}
+	if _, ok := _c.mutation.AffiliateGuideStep(); !ok {
+		v := user.DefaultAffiliateGuideStep
+		_c.mutation.SetAffiliateGuideStep(v)
+	}
 	return nil
 }
 
@@ -765,6 +783,9 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.RpmLimit(); !ok {
 		return &ValidationError{Name: "rpm_limit", err: errors.New(`ent: missing required field "User.rpm_limit"`)}
+	}
+	if _, ok := _c.mutation.AffiliateGuideStep(); !ok {
+		return &ValidationError{Name: "affiliate_guide_step", err: errors.New(`ent: missing required field "User.affiliate_guide_step"`)}
 	}
 	return nil
 }
@@ -892,6 +913,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RpmLimit(); ok {
 		_spec.SetField(user.FieldRpmLimit, field.TypeInt, value)
 		_node.RpmLimit = value
+	}
+	if value, ok := _c.mutation.AffiliateGuideStep(); ok {
+		_spec.SetField(user.FieldAffiliateGuideStep, field.TypeInt, value)
+		_node.AffiliateGuideStep = value
 	}
 	if nodes := _c.mutation.APIKeysIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1517,6 +1542,24 @@ func (u *UserUpsert) AddRpmLimit(v int) *UserUpsert {
 	return u
 }
 
+// SetAffiliateGuideStep sets the "affiliate_guide_step" field.
+func (u *UserUpsert) SetAffiliateGuideStep(v int) *UserUpsert {
+	u.Set(user.FieldAffiliateGuideStep, v)
+	return u
+}
+
+// UpdateAffiliateGuideStep sets the "affiliate_guide_step" field to the value that was provided on create.
+func (u *UserUpsert) UpdateAffiliateGuideStep() *UserUpsert {
+	u.SetExcluded(user.FieldAffiliateGuideStep)
+	return u
+}
+
+// AddAffiliateGuideStep adds v to the "affiliate_guide_step" field.
+func (u *UserUpsert) AddAffiliateGuideStep(v int) *UserUpsert {
+	u.Add(user.FieldAffiliateGuideStep, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -1979,6 +2022,27 @@ func (u *UserUpsertOne) AddRpmLimit(v int) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateRpmLimit() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRpmLimit()
+	})
+}
+
+// SetAffiliateGuideStep sets the "affiliate_guide_step" field.
+func (u *UserUpsertOne) SetAffiliateGuideStep(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetAffiliateGuideStep(v)
+	})
+}
+
+// AddAffiliateGuideStep adds v to the "affiliate_guide_step" field.
+func (u *UserUpsertOne) AddAffiliateGuideStep(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddAffiliateGuideStep(v)
+	})
+}
+
+// UpdateAffiliateGuideStep sets the "affiliate_guide_step" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateAffiliateGuideStep() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateAffiliateGuideStep()
 	})
 }
 
@@ -2610,6 +2674,27 @@ func (u *UserUpsertBulk) AddRpmLimit(v int) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateRpmLimit() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRpmLimit()
+	})
+}
+
+// SetAffiliateGuideStep sets the "affiliate_guide_step" field.
+func (u *UserUpsertBulk) SetAffiliateGuideStep(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetAffiliateGuideStep(v)
+	})
+}
+
+// AddAffiliateGuideStep adds v to the "affiliate_guide_step" field.
+func (u *UserUpsertBulk) AddAffiliateGuideStep(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddAffiliateGuideStep(v)
+	})
+}
+
+// UpdateAffiliateGuideStep sets the "affiliate_guide_step" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateAffiliateGuideStep() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateAffiliateGuideStep()
 	})
 }
 

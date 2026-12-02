@@ -180,6 +180,11 @@ func RpmLimit(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldRpmLimit, v))
 }
 
+// AffiliateGuideStep applies equality check predicate on the "affiliate_guide_step" field. It's identical to AffiliateGuideStepEQ.
+func AffiliateGuideStep(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldAffiliateGuideStep, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -1398,6 +1403,46 @@ func RpmLimitLT(v int) predicate.User {
 // RpmLimitLTE applies the LTE predicate on the "rpm_limit" field.
 func RpmLimitLTE(v int) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldRpmLimit, v))
+}
+
+// AffiliateGuideStepEQ applies the EQ predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldAffiliateGuideStep, v))
+}
+
+// AffiliateGuideStepNEQ applies the NEQ predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldAffiliateGuideStep, v))
+}
+
+// AffiliateGuideStepIn applies the In predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldAffiliateGuideStep, vs...))
+}
+
+// AffiliateGuideStepNotIn applies the NotIn predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldAffiliateGuideStep, vs...))
+}
+
+// AffiliateGuideStepGT applies the GT predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldAffiliateGuideStep, v))
+}
+
+// AffiliateGuideStepGTE applies the GTE predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldAffiliateGuideStep, v))
+}
+
+// AffiliateGuideStepLT applies the LT predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldAffiliateGuideStep, v))
+}
+
+// AffiliateGuideStepLTE applies the LTE predicate on the "affiliate_guide_step" field.
+func AffiliateGuideStepLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldAffiliateGuideStep, v))
 }
 
 // HasAPIKeys applies the HasEdge predicate on the "api_keys" edge.

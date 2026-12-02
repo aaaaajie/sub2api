@@ -52,6 +52,7 @@ func TestAPIContracts(t *testing.T) {
 					"email": "alice@example.com",
 					"email_bound": true,
 					"username": "alice",
+					"affiliate_guide_step": 0,
 						"role": "user",
 						"balance": 12.5,
 						"frozen_balance": 0,
@@ -1717,6 +1718,10 @@ func (r *stubUserRepo) GetLatestUsedAtByUserIDs(ctx context.Context, userIDs []i
 
 func (r *stubUserRepo) GetLatestUsedAtByUserID(ctx context.Context, userID int64) (*time.Time, error) {
 	return nil, nil
+}
+
+func (r *stubUserRepo) AdvanceAffiliateGuideStep(context.Context, int64, int) error {
+	panic("unexpected AdvanceAffiliateGuideStep call")
 }
 
 func (r *stubUserRepo) UpdateUserLastActiveAt(ctx context.Context, userID int64, activeAt time.Time) error {

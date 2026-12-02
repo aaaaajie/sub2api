@@ -65,6 +65,8 @@ const (
 	FieldTotalRecharged = "total_recharged"
 	// FieldRpmLimit holds the string denoting the rpm_limit field in the database.
 	FieldRpmLimit = "rpm_limit"
+	// FieldAffiliateGuideStep holds the string denoting the affiliate_guide_step field in the database.
+	FieldAffiliateGuideStep = "affiliate_guide_step"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
 	EdgeAPIKeys = "api_keys"
 	// EdgeRedeemCodes holds the string denoting the redeem_codes edge name in mutations.
@@ -221,6 +223,7 @@ var Columns = []string{
 	FieldBalanceNotifyExtraEmails,
 	FieldTotalRecharged,
 	FieldRpmLimit,
+	FieldAffiliateGuideStep,
 }
 
 var (
@@ -295,6 +298,8 @@ var (
 	DefaultTotalRecharged float64
 	// DefaultRpmLimit holds the default value on creation for the "rpm_limit" field.
 	DefaultRpmLimit int
+	// DefaultAffiliateGuideStep holds the default value on creation for the "affiliate_guide_step" field.
+	DefaultAffiliateGuideStep int
 )
 
 // OrderOption defines the ordering options for the User queries.
@@ -428,6 +433,11 @@ func ByTotalRecharged(opts ...sql.OrderTermOption) OrderOption {
 // ByRpmLimit orders the results by the rpm_limit field.
 func ByRpmLimit(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRpmLimit, opts...).ToFunc()
+}
+
+// ByAffiliateGuideStep orders the results by the affiliate_guide_step field.
+func ByAffiliateGuideStep(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAffiliateGuideStep, opts...).ToFunc()
 }
 
 // ByAPIKeysCount orders the results by api_keys count.

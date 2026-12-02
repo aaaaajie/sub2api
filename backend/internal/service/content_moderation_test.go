@@ -230,6 +230,10 @@ func (r *contentModerationTestUserRepo) GetLatestUsedAtByUserID(ctx context.Cont
 	panic("unexpected GetLatestUsedAtByUserID call")
 }
 
+func (r *contentModerationTestUserRepo) AdvanceAffiliateGuideStep(context.Context, int64, int) error {
+	panic("unexpected AdvanceAffiliateGuideStep call")
+}
+
 func (r *contentModerationTestUserRepo) UpdateUserLastActiveAt(ctx context.Context, userID int64, activeAt time.Time) error {
 	panic("unexpected UpdateUserLastActiveAt call")
 }
