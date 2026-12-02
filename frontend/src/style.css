@@ -16,6 +16,9 @@
     --color-primary-800: 43 53 62;
     --color-primary-900: 27 35 42;
     --color-primary-950: 13 18 23;
+    --color-deepseek-400: 103 153 254;
+    --color-deepseek-500: 77 107 254;
+    --color-deepseek-accent: rgb(var(--color-deepseek-500));
     --color-grid: 110 121 132;
     --color-code-link: 82 96 108;
   }
@@ -42,6 +45,7 @@
     --color-primary-800: 45 54 62;
     --color-primary-900: 30 37 43;
     --color-primary-950: 16 21 26;
+    --color-deepseek-accent: rgb(var(--color-deepseek-400));
     --color-grid: 230 234 237;
     --color-code-link: 146 158 168;
     color-scheme: dark;

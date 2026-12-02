@@ -345,6 +345,8 @@ export default {
       deepSeekHarness: 'DeepSeek Harness',
       geminiCli: 'Gemini CLI',
       messagesDispatchRequired: '请先在分组设置中启用 Messages API 调度。',
+      defaultModel: '默认模型',
+      selectDefaultModel: '选择默认模型',
       modelsEmpty: '当前分组暂无可用模型。',
       modelsHttpError: '模型目录请求失败（HTTP {status}）。',
       modelsNetworkError: '连接模型目录失败，请检查网络或跨域配置后重试。',

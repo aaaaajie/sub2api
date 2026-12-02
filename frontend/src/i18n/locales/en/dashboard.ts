@@ -340,6 +340,8 @@ export default {
       deepSeekHarness: 'DeepSeek Harness',
       geminiCli: 'Gemini CLI',
       messagesDispatchRequired: 'Enable Messages API dispatch in this group before importing.',
+      defaultModel: 'Default model',
+      selectDefaultModel: 'Select a default model',
       modelsEmpty: 'No models are available for this group.',
       modelsHttpError: 'Model catalog request failed (HTTP {status}).',
       modelsNetworkError: 'Could not connect to the model catalog. Check the network or CORS configuration and retry.',
