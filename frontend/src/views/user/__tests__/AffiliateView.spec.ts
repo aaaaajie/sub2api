@@ -120,6 +120,33 @@ describe('AffiliateView', () => {
     )
   })
 
+  it('shows both welcome credits and copies the existing invitation link from the active campaign', async () => {
+    getUserCampaigns.mockResolvedValue({
+      campaign: {
+        id: 1,
+        name: 'Referral campaign',
+        type: 'first_invite_recharge',
+        status: 'active',
+        starts_at: '2026-11-29T12:49:00Z',
+        ends_at: '2026-12-29T12:37:00Z',
+      },
+      rewards: [],
+    })
+    const wrapper = mount(AffiliateView, {
+      global: { stubs: { AppLayout: { template: '<main><slot /></main>' }, Icon: true } },
+    })
+    await flushPromises()
+
+    const campaign = wrapper.get('section[aria-labelledby]')
+    expect(campaign.findAll('dd').map(credit => credit.get('strong').text())).toEqual(['$0.30', '$0.30'])
+    expect(campaign.findAll('ol li')).toHaveLength(3)
+    await campaign.get('button').trigger('click')
+    expect(copyToClipboard).toHaveBeenCalledWith(
+      `${window.location.origin}/register?aff=${encodeURIComponent(affiliateCode)}`,
+      'affiliate.linkCopied',
+    )
+  })
+
   it('shows a personal deadline and previous reward after enrollment closes', async () => {
     getUserCampaigns.mockResolvedValue({
       campaign: null,

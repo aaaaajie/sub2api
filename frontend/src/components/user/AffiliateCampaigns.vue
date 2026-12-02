@@ -5,16 +5,11 @@
   </div>
 
   <div v-else-if="campaigns" class="space-y-4">
-    <section v-if="campaigns.campaign" class="card px-5 py-5 sm:px-6">
-      <h3 class="break-words text-base font-semibold text-gray-900 dark:text-white">{{ campaigns.campaign.name }}</h3>
-      <CampaignPromoCopy :type="campaigns.campaign.type" class="mt-2 text-sm text-gray-700 dark:text-dark-200" />
-      <p class="mt-3 text-xs leading-relaxed text-gray-500 dark:text-dark-400">{{ t(`campaigns.rules.${campaigns.campaign.type}.refundNotice`) }}</p>
-      <p class="mt-2 inline-flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-dark-400">
-        <Icon name="calendar" size="xs" aria-hidden="true" />
-        <span>{{ t('campaigns.schedule', { start: formatCampaignTime(campaigns.campaign.starts_at), end: formatCampaignTime(campaigns.campaign.ends_at) }) }}</span>
-        <span>{{ t('campaigns.timeZone') }}</span>
-      </p>
-    </section>
+    <AffiliateCampaignHero
+      v-if="campaigns.campaign"
+      :campaign="campaigns.campaign"
+      @copy-invite-link="emit('copyInviteLink')"
+    />
 
     <section v-if="campaigns.eligible_campaign && campaigns.eligible_until" class="card px-5 py-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -58,12 +53,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { campaignsAPI, type UserCampaigns } from '@/api/campaigns'
-import CampaignPromoCopy from '@/components/common/CampaignPromoCopy.vue'
+import AffiliateCampaignHero from './AffiliateCampaignHero.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatCampaignTime } from '@/utils/campaignTime'
 import { formatCurrency } from '@/utils/format'
 
 const { t } = useI18n()
+const emit = defineEmits<{ copyInviteLink: [] }>()
 const overview = ref<UserCampaigns>()
 const error = ref(false)
 const campaigns = computed(() => {

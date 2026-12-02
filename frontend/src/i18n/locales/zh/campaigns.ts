@@ -51,6 +51,18 @@ export default {
   retry: '重试',
   ownRewards: '近期活动奖励',
   entryLabel: '参与入口',
+  card: {
+    description: '邀好友注册并完成首充，活动赠额直接到账。常规邀请返利照常发放。',
+    copyInviteLink: '复制邀请链接',
+    yourReward: '你获得',
+    friendReward: '好友获得',
+    siteCredit: '站内余额',
+    steps: {
+      share: { title: '分享链接', description: '将你的专属邀请链接发给好友' },
+      signup: { title: '好友注册', description: '好友在活动期间通过链接注册' },
+      topup: { title: '完成首充', description: '注册 7 天内，首笔在线余额充值实付满 ¥10' },
+    },
+  },
   rules: {
     first_invite_recharge: {
       headline: '邀请好友来 SecAPI，好友首充满 ¥10 人民币，双方各得 $0.30 美元！',
