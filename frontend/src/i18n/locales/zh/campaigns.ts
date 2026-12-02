@@ -49,7 +49,7 @@ export default {
   personalDeadline: '请于 {time} 前完成首充（北京时间）。',
   userLoadFailed: '活动信息加载失败。',
   retry: '重试',
-  ownRewards: '近期活动奖励',
+  pastRewards: '往期活动奖励',
   entryLabel: '参与入口',
   card: {
     description: '邀好友注册并完成首充，活动赠额直接到账。常规邀请返利照常发放。',
@@ -57,6 +57,7 @@ export default {
     yourReward: '你获得',
     friendReward: '好友获得',
     siteCredit: '站内余额',
+    recentRewards: '本期活动奖励',
     steps: {
       share: { title: '分享链接', description: '将你的专属邀请链接发给好友' },
       signup: { title: '好友注册', description: '好友在活动期间通过链接注册' },
