@@ -288,7 +288,7 @@
               </button>
             </div>
 
-            <div class="mt-2.5 flex min-w-0 items-center justify-between gap-2">
+            <div class="mt-2.5 flex min-w-0 items-center">
               <button
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 type="button"
@@ -296,19 +296,21 @@
                 class="group/dropdown flex min-w-0 items-center gap-1.5 rounded-lg text-left"
                 :title="t('keys.clickToChangeGroup')"
               >
-                <GroupBadge
-                  v-if="row.group"
-                  :name="row.group.name"
-                  :platform="groupDisplayPlatform(row.group) || undefined"
-                  :subscription-type="row.group.subscription_type"
-                  :rate-multiplier="row.group.rate_multiplier"
-                  :user-rate-multiplier="userGroupRates[row.group.id]"
-                  :peak-rate-enabled="row.group.peak_rate_enabled"
-                  :peak-start="row.group.peak_start"
-                  :peak-end="row.group.peak_end"
-                  :peak-rate-multiplier="row.group.peak_rate_multiplier"
-                  :show-rate="false"
-                />
+                <template v-if="row.group">
+                  <GroupBadge
+                    class="min-w-0"
+                    :name="row.group.name"
+                    :platform="groupDisplayPlatform(row.group) || undefined"
+                    :subscription-type="row.group.subscription_type"
+                    :show-rate="false"
+                  />
+                  <GroupRateBadge
+                    compact
+                    :platform="groupDisplayPlatform(row.group) || undefined"
+                    :rate-multiplier="row.group.rate_multiplier"
+                    :user-rate-multiplier="userGroupRates[row.group.id]"
+                  />
+                </template>
                 <span v-else class="text-xs text-gray-400 dark:text-dark-500">{{ t('keys.noGroup') }}</span>
                 <Icon
                   name="chevronDown"
@@ -316,28 +318,32 @@
                   class="shrink-0 text-gray-400 transition-colors group-hover/dropdown:text-gray-700 dark:group-hover/dropdown:text-gray-200"
                 />
               </button>
-              <span class="truncate text-[9px] tabular-nums text-gray-400 dark:text-gray-500">{{ formatDateTime(row.created_at) }}</span>
             </div>
 
-            <div class="mt-2.5 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[9px] text-gray-400 dark:text-gray-500">
-              <div class="flex items-center gap-1">
-                <span>{{ t('keys.today') }}</span>
-                <span
-                  v-if="usageLoading && !usageStats[row.id]"
-                  data-test="usage-pending"
-                  class="min-w-[2.75rem] tabular-nums text-gray-400 dark:text-gray-500"
-                  :aria-label="t('common.loading')"
-                >$—</span>
-                <span v-else class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
-              </div>
-              <div class="flex items-center gap-1">
-                <span>{{ t('keys.total') }}</span>
-                <span
-                  v-if="usageLoading && !usageStats[row.id]"
-                  class="min-w-[2.75rem] tabular-nums text-gray-400 dark:text-gray-500"
-                  :aria-label="t('common.loading')"
-                >$—</span>
-                <span v-else class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+            <div class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-gray-400 dark:text-gray-500">
+              <time :datetime="row.created_at" class="whitespace-nowrap tabular-nums">
+                {{ formatDateTime(row.created_at) }}
+              </time>
+              <div class="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                <div class="flex items-center gap-1 whitespace-nowrap">
+                  <span>{{ t('keys.today') }}</span>
+                  <span
+                    v-if="usageLoading && !usageStats[row.id]"
+                    data-test="usage-pending"
+                    class="min-w-[2.75rem] tabular-nums text-gray-400 dark:text-gray-500"
+                    :aria-label="t('common.loading')"
+                  >$—</span>
+                  <span v-else class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
+                </div>
+                <div class="flex items-center gap-1 whitespace-nowrap">
+                  <span>{{ t('keys.total') }}</span>
+                  <span
+                    v-if="usageLoading && !usageStats[row.id]"
+                    class="min-w-[2.75rem] tabular-nums text-gray-400 dark:text-gray-500"
+                    :aria-label="t('common.loading')"
+                  >$—</span>
+                  <span v-else class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                </div>
               </div>
             </div>
 
@@ -1109,19 +1115,42 @@
             :key="option.clientType"
             type="button"
             :disabled="option.disabled"
+            :aria-pressed="selectedCcsClient === option.clientType"
             :title="option.disabled ? t('keys.ccsClientSelect.messagesDispatchRequired') : undefined"
             @click="handleCcsClientSelect(option.clientType)"
-            :class="[
-              'flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg border-2 p-3 text-center transition-colors',
-              selectedCcsClient === option.clientType
-                ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                : 'border-gray-200 hover:border-primary-500 hover:bg-primary-50 dark:border-dark-600 dark:hover:bg-primary-900/20',
-              option.disabled ? 'cursor-not-allowed opacity-50' : ''
-            ]"
+            class="relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg border-2 p-3 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50"
+            :class="selectedCcsClient === option.clientType
+              ? 'border-primary-700 bg-primary-100 dark:border-primary-300 dark:bg-primary-800/80'
+              : 'border-gray-200 enabled:hover:border-primary-500 enabled:hover:bg-primary-50 dark:border-dark-600 dark:enabled:hover:bg-primary-900/20'"
           >
-            <PlatformIcon :platform="option.icon" size="lg" class="!h-7 !w-7 text-gray-700 dark:text-gray-200" aria-hidden="true" />
+            <span
+              v-if="selectedCcsClient === option.clientType"
+              class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
+              aria-hidden="true"
+            >
+              <Icon name="check" size="xs" :stroke-width="3" />
+            </span>
+            <PlatformIcon
+              :platform="option.icon"
+              size="lg"
+              class="!h-7 !w-7"
+              :class="platformIconClass(option.icon)"
+              aria-hidden="true"
+            />
             <span class="font-medium text-gray-900 dark:text-white">{{ t(option.label) }}</span>
           </button>
+        </div>
+        <div v-if="selectedCcsClient && canLoadCcsModels" class="key-form">
+          <label for="ccs-default-model" class="input-label">{{ t('keys.ccsClientSelect.defaultModel') }}</label>
+          <Select
+            id="ccs-default-model"
+            v-model="selectedCcsModel"
+            :options="ccsModelOptions"
+            :aria-label="t('keys.ccsClientSelect.defaultModel')"
+            :placeholder="t(ccsModelsLoading ? 'common.loading' : 'keys.ccsClientSelect.selectDefaultModel')"
+            :disabled="ccsModelsLoading || ccsModelOptions.length === 0"
+            dropdown-class="ccs-model-dropdown"
+          />
         </div>
         <div v-if="!ccsModelsLoading && ccsModelsUnavailable" class="flex items-center justify-between gap-3 text-xs text-amber-600 dark:text-amber-400">
           <span>{{ ccsModelsError }}</span>
@@ -1131,22 +1160,20 @@
         </div>
       </div>
       <template #footer>
-        <div class="flex justify-between">
-          <button type="button" @click="closeCcsClientSelect" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            v-if="selectedCcsClient"
-            type="button"
-            class="btn btn-primary"
-            :disabled="!canConfirmCcsImport"
-            @click="confirmCcsClientSelect"
-            data-tour="ccs-confirm"
-            data-tour-manual
-          >
-            {{ t('keys.ccsClientSelect.import') }}
-          </button>
-        </div>
+        <button type="button" @click="closeCcsClientSelect" class="btn btn-secondary">
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          v-if="selectedCcsClient"
+          type="button"
+          class="btn btn-primary"
+          :disabled="!canConfirmCcsImport"
+          @click="confirmCcsClientSelect"
+          data-tour="ccs-confirm"
+          data-tour-manual
+        >
+          {{ t('keys.ccsClientSelect.import') }}
+        </button>
       </template>
     </BaseDialog>
 
@@ -1244,6 +1271,7 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
+	import GroupRateBadge from '@/components/common/GroupRateBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
@@ -1251,7 +1279,7 @@ import { formatDateTime } from '@/utils/format'
 import { maskApiKey } from '@/utils/maskApiKey'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { groupDisplayPlatform } from '@/utils/groupPresentation'
-import { platformBadgeLightClass } from '@/utils/platformColors'
+import { platformBadgeLightClass, platformIconClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import {
   CC_SWITCH_USAGE_SCRIPT,
@@ -1375,12 +1403,16 @@ const showCcsClientSelect = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
 const selectedCcsClient = ref<CcSwitchClientType | null>(null)
 const selectedCcsModel = ref('')
-const ccsModelOptions = ref<string[]>([])
+const ccsModelOptions = ref<{ value: string; label: string }[]>([])
 const ccsModelsLoading = ref(false)
 const ccsModelsUnavailable = ref(false)
 const ccsModelsError = ref('')
 let ccsModelsRequest = 0
 let ccsModelsController: AbortController | undefined
+const canLoadCcsModels = computed(() => {
+  const platform = pendingCcsRow.value?.group?.platform
+  return platform !== 'antigravity' && platform !== 'gemini'
+})
 const requiresCcsModel = computed(() =>
   selectedCcsClient.value === 'codex' ||
   selectedCcsClient.value === 'claude-desktop' ||
@@ -2133,8 +2165,6 @@ const resetRateLimitUsage = async () => {
 }
 
 const importToCcswitch = (row: ApiKey) => {
-  const platform = row.group?.platform || 'anthropic'
-
   ++ccsModelsRequest
   ccsModelsController?.abort()
   ccsModelsError.value = ''
@@ -2145,7 +2175,7 @@ const importToCcswitch = (row: ApiKey) => {
   ccsModelOptions.value = []
   ccsModelsUnavailable.value = false
   showCcsClientSelect.value = true
-  if (platform !== 'antigravity' && platform !== 'gemini') {
+  if (canLoadCcsModels.value) {
     void loadCcsModels(row)
   }
 }
@@ -2162,7 +2192,7 @@ const loadCcsModels = async (row: ApiKey) => {
   try {
     const models = await fetchModelCatalog(publicSettings.value?.api_base_url || window.location.origin, row.key, ccsModelsController.signal)
     if (request !== ccsModelsRequest || pendingCcsRow.value?.id !== row.id) return
-    ccsModelOptions.value = models
+    ccsModelOptions.value = models.map(model => ({ value: model, label: model }))
     ccsModelsUnavailable.value = models.length === 0
     if (!models.length) ccsModelsError.value = t('keys.ccsClientSelect.modelsEmpty')
     const suggestedModel = row.group?.default_model?.trim()
@@ -2461,5 +2491,26 @@ onUnmounted(() => {
 :global(.select-dropdown-portal.key-form-dropdown .select-option-selected.select-option-focused) {
   @apply bg-white/[0.1] text-white;
 }
+</style>
 
+<style>
+.select-dropdown-portal.ccs-model-dropdown {
+  @apply rounded-2xl border-primary-200 bg-white p-1.5 shadow-2xl shadow-black/10 dark:border-primary-800 dark:bg-dark-950 dark:shadow-black/50;
+}
+
+.select-dropdown-portal.ccs-model-dropdown .select-option {
+  @apply rounded-xl;
+}
+
+.select-dropdown-portal.ccs-model-dropdown .select-option:is(:hover, .select-option-focused) {
+  @apply bg-primary-50 text-primary-800 dark:bg-primary-900 dark:text-primary-100;
+}
+
+.select-dropdown-portal.ccs-model-dropdown .select-option.select-option-selected {
+  @apply bg-primary-100 text-primary-900 dark:bg-primary-800 dark:text-primary-50;
+}
+
+.select-dropdown-portal.ccs-model-dropdown .select-option-selected svg {
+  @apply text-primary-600 dark:text-primary-300;
+}
 </style>

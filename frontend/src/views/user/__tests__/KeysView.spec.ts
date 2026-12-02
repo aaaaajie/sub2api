@@ -322,6 +322,47 @@ describe('user KeysView column settings', () => {
     }
   })
 
+  it('CCS preselects the group default and exports the model chosen from the catalog', async () => {
+    const key = createApiKey()
+    key.group = {
+      id: 1,
+      name: 'OpenAI',
+      platform: 'openai',
+      default_model: 'gpt-6.2-sol',
+    } as NonNullable<ApiKey['group']>
+    listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: [{ id: 'gpt-6.2-astra' }, { id: 'gpt-6.2-sol' }],
+    }))))
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const wrapper = await mountView()
+    try {
+      await wrapper.get('button[aria-label="keys.importToCcSwitch"]').trigger('click')
+      await flushPromises()
+      await getButtonByText(wrapper, 'keys.ccsClientSelect.codex').trigger('click')
+
+      const catalogSelect = wrapper.findAllComponents({ name: 'Select' })
+        .find((select) => select.attributes('id') === 'ccs-default-model')!
+      expect(catalogSelect.props('modelValue')).toBe('gpt-6.2-sol')
+      expect(catalogSelect.props('options')).toEqual([
+        { value: 'gpt-6.2-astra', label: 'gpt-6.2-astra' },
+        { value: 'gpt-6.2-sol', label: 'gpt-6.2-sol' },
+      ])
+      catalogSelect.vm.$emit('update:modelValue', 'gpt-6.2-astra')
+      await nextTick()
+      await wrapper.get('[data-tour="ccs-confirm"]').trigger('click')
+
+      expect(open).toHaveBeenCalledTimes(1)
+      const params = new URL(open.mock.calls[0][0]!).searchParams
+      const payload = JSON.parse(atob(params.get('config')!)) as { config: string }
+      expect(params.get('model')).toBe('gpt-6.2-astra')
+      expect(payload.config).toContain('model = "gpt-6.2-astra"')
+    } finally {
+      wrapper.unmount()
+      open.mockRestore()
+    }
+  })
+
   it('CCS shows the backend reason and clears it after retry', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'API_KEY_EXPIRED', message: 'Key expired' }), { status: 403 }))

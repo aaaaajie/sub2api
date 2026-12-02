@@ -792,7 +792,7 @@ onUnmounted(() => revealObserver?.disconnect())
 }
 
 .landing-resource-logo-deepseek {
-  color: #6dabc3;
+  color: var(--color-deepseek-accent);
 }
 
 .landing-resource-logo-secai {
@@ -851,10 +851,6 @@ onUnmounted(() => revealObserver?.disconnect())
   background: #7d97b3;
 }
 
-.landing-resource-card-ds .landing-resource-rule span {
-  width: 48%;
-}
-
 .landing-resource-card-secai .landing-resource-rule span {
   width: 62%;
 }
@@ -865,6 +861,11 @@ onUnmounted(() => revealObserver?.disconnect())
 
 .dark .landing-resource-rule span {
   background: #718aa6;
+}
+
+.landing-resource-card-ds .landing-resource-rule span {
+  width: 48%;
+  background: var(--color-deepseek-accent);
 }
 
 .landing-resources-footnote {

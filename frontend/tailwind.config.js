@@ -19,6 +19,18 @@ export default {
           900: 'rgb(var(--color-primary-900) / <alpha-value>)',
           950: 'rgb(var(--color-primary-950) / <alpha-value>)'
         },
+        deepseek: {
+          50: '#f2f5ff',
+          100: '#e4eaff',
+          200: '#c9d5ff',
+          300: '#a3b9ff',
+          400: 'rgb(var(--color-deepseek-400) / <alpha-value>)',
+          500: 'rgb(var(--color-deepseek-500) / <alpha-value>)',
+          600: '#3b56dd',
+          700: '#3046b8',
+          800: '#26378e',
+          900: '#202e70'
+        },
         // 辅助色 - 深蓝灰
         accent: {
           50: '#f8fafc',
