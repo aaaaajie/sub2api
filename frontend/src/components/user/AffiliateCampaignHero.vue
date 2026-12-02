@@ -1,5 +1,5 @@
 <template>
-  <section class="campaign-hero" :aria-labelledby="titleId">
+  <section id="referral-campaign" ref="section" class="campaign-hero scroll-mt-20" :aria-labelledby="titleId">
     <div class="campaign-main">
       <div class="campaign-intro">
         <p class="campaign-status">
@@ -80,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
+import { onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Campaign, CampaignReward } from '@/api/campaigns'
 import Icon from '@/components/icons/Icon.vue'
@@ -90,6 +90,7 @@ import AffiliateCampaignRewardList from './AffiliateCampaignRewardList.vue'
 defineProps<{ campaign: Campaign; personalDeadline?: string; rewards: CampaignReward[] }>()
 const emit = defineEmits<{ copyInviteLink: [] }>()
 const { t } = useI18n()
+const section = ref<HTMLElement | null>(null)
 const titleId = useId()
 const rewardsTitleId = useId()
 const rewardAmount = '$0.30'
@@ -98,6 +99,13 @@ const steps = [
   { key: 'signup', icon: 'userPlus' },
   { key: 'topup', icon: 'creditCard' }
 ] as const
+
+onMounted(() => {
+  const target = section.value
+  if (target && window.location.hash === `#${target.id}`) {
+    target.scrollIntoView({ block: 'start' })
+  }
+})
 </script>
 
 <style scoped>

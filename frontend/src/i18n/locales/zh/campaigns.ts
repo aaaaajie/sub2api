@@ -51,6 +51,10 @@ export default {
   retry: '重试',
   pastRewards: '往期活动奖励',
   entryLabel: '参与入口',
+  dashboard: {
+    reward: '好友首充满 ¥10，双方各得 $0.30',
+    action: '去邀请',
+  },
   card: {
     description: '邀好友注册并完成首充，活动赠额直接到账。常规邀请返利照常发放。',
     copyInviteLink: '复制邀请链接',
