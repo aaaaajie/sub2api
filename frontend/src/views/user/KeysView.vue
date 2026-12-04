@@ -324,7 +324,7 @@
               <time :datetime="row.created_at" class="whitespace-nowrap tabular-nums">
                 {{ formatDateTime(row.created_at) }}
               </time>
-              <div class="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+              <div data-test="usage" class="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                 <div class="flex items-center gap-1 whitespace-nowrap">
                   <span>{{ t('keys.today') }}</span>
                   <span
@@ -333,7 +333,8 @@
                     class="min-w-[2.75rem] tabular-nums text-gray-400 dark:text-gray-500"
                     :aria-label="t('common.loading')"
                   >$—</span>
-                  <span v-else class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}</span>
+                  <span v-else-if="usageStats[row.id]" class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ usageStats[row.id].today_actual_cost.toFixed(4) }}</span>
+                  <span v-else class="min-w-[2.75rem]" :title="t('usage.statsUnavailable')">—</span>
                 </div>
                 <div class="flex items-center gap-1 whitespace-nowrap">
                   <span>{{ t('keys.total') }}</span>
@@ -342,7 +343,8 @@
                     class="min-w-[2.75rem] tabular-nums text-gray-400 dark:text-gray-500"
                     :aria-label="t('common.loading')"
                   >$—</span>
-                  <span v-else class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}</span>
+                  <span v-else-if="usageStats[row.id]" class="min-w-[2.75rem] tabular-nums text-gray-500 dark:text-gray-400"><span>$</span>{{ usageStats[row.id].total_actual_cost.toFixed(4) }}</span>
+                  <span v-else class="min-w-[2.75rem]" :title="t('usage.statsUnavailable')">—</span>
                 </div>
               </div>
             </div>
@@ -1758,9 +1760,13 @@ const loadApiKeys = async () => {
     pagination.value.pages = response.pages
 
     // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞表格渲染，单独加载
-    usageLoading.value = response.items.length > 0
-    if (response.items.length > 0) {
-      void loadUsageStats(response.items.map((k) => k.id), signal)
+    const keyIds = response.items.map((key) => key.id)
+    usageStats.value = Object.fromEntries(
+      keyIds.filter((id) => usageStats.value[id]).map((id) => [id, usageStats.value[id]])
+    )
+    usageLoading.value = keyIds.length > 0
+    if (usageLoading.value) {
+      void loadUsageStats(keyIds, signal)
     }
   } catch (error) {
     if (isAbortError(error)) {
@@ -1783,7 +1789,8 @@ const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
     if (signal.aborted) return
     usageStats.value = usageResponse.stats
   } catch (e) {
-    if (!isAbortError(e)) {
+    if (!signal.aborted && !isAbortError(e)) {
+      usageStats.value = {}
       console.error('Failed to load usage stats:', e)
     }
   } finally {
