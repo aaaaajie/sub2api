@@ -1,5 +1,5 @@
 <template>
-  <article class="flex h-full min-w-0 flex-col rounded-2xl border border-gray-200/90 bg-white p-5 dark:border-white/10 dark:bg-dark-900 sm:p-6">
+  <article class="flex h-full min-w-0 flex-col rounded-2xl border border-gray-200/90 bg-transparent p-5 dark:border-white/10 sm:p-6">
     <header class="min-w-0">
       <div class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 dark:border-white/10 dark:text-gray-300">
         <PlatformIcon :platform="plan.group_platform as GroupPlatform | undefined" :class="platformIconClass(platform)" size="xs" aria-hidden="true" />
