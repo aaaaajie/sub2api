@@ -1840,10 +1840,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="poolModeEnabled"
+              :aria-label="t('admin.accounts.poolMode')"
               @click="poolModeEnabled = !poolModeEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                poolModeEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                poolModeEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -1946,10 +1949,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="customErrorCodesEnabled"
+              :aria-label="t('admin.accounts.customErrorCodes')"
               @click="customErrorCodesEnabled = !customErrorCodesEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                customErrorCodesEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                customErrorCodesEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -2047,10 +2053,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="headerOverrideEnabled"
+              :aria-label="t('admin.accounts.headerOverride.title')"
               @click="headerOverrideEnabled = !headerOverrideEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                headerOverrideEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                headerOverrideEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -2289,10 +2298,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="poolModeEnabled"
+              :aria-label="t('admin.accounts.poolMode')"
               @click="poolModeEnabled = !poolModeEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                poolModeEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                poolModeEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -2461,11 +2473,14 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="grokOAuthCustomBaseUrlEnabled"
+            :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
             data-testid="grok-custom-base-url-toggle"
             @click="grokOAuthCustomBaseUrlEnabled = !grokOAuthCustomBaseUrlEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              grokOAuthCustomBaseUrlEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              grokOAuthCustomBaseUrlEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -2502,10 +2517,13 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="headerOverrideEnabled"
+            :aria-label="t('admin.accounts.headerOverride.title')"
             @click="headerOverrideEnabled = !headerOverrideEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              headerOverrideEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              headerOverrideEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -2686,10 +2704,13 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="tempUnschedEnabled"
+            :aria-label="t('admin.accounts.tempUnschedulable.title')"
             @click="tempUnschedEnabled = !tempUnschedEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              tempUnschedEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              tempUnschedEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -2877,10 +2898,13 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="interceptWarmupRequests"
+            :aria-label="t('admin.accounts.interceptWarmupRequests')"
             @click="interceptWarmupRequests = !interceptWarmupRequests"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              interceptWarmupRequests ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              interceptWarmupRequests ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -2916,10 +2940,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="windowCostEnabled"
+              :aria-label="t('admin.accounts.quotaControl.windowCost.label')"
               @click="windowCostEnabled = !windowCostEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                windowCostEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                windowCostEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -2976,10 +3003,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="sessionLimitEnabled"
+              :aria-label="t('admin.accounts.quotaControl.sessionLimit.label')"
               @click="sessionLimitEnabled = !sessionLimitEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                sessionLimitEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                sessionLimitEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -3033,10 +3063,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="rpmLimitEnabled"
+              :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')"
               @click="rpmLimitEnabled = !rpmLimitEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                rpmLimitEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                rpmLimitEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -3146,10 +3179,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="tlsFingerprintEnabled"
+              :aria-label="t('admin.accounts.quotaControl.tlsFingerprint.label')"
               @click="tlsFingerprintEnabled = !tlsFingerprintEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                tlsFingerprintEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                tlsFingerprintEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -3181,10 +3217,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="sessionIdMaskingEnabled"
+              :aria-label="t('admin.accounts.quotaControl.sessionIdMasking.label')"
               @click="sessionIdMaskingEnabled = !sessionIdMaskingEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                sessionIdMaskingEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                sessionIdMaskingEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -3208,10 +3247,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="cacheTTLOverrideEnabled"
+              :aria-label="t('admin.accounts.quotaControl.cacheTTLOverride.label')"
               @click="cacheTTLOverrideEnabled = !cacheTTLOverrideEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                cacheTTLOverrideEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                cacheTTLOverrideEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -3248,10 +3290,13 @@
             </div>
             <button
               type="button"
+              role="switch"
+              :aria-checked="customBaseUrlEnabled"
+              :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')"
               @click="customBaseUrlEnabled = !customBaseUrlEnabled"
               :class="[
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                customBaseUrlEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+                customBaseUrlEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
               ]"
             >
               <span
@@ -3348,11 +3393,14 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="openaiPassthroughEnabled"
+            :aria-label="t('admin.accounts.openai.oauthPassthrough')"
             data-testid="create-openai-passthrough-toggle"
             @click="openaiPassthroughEnabled = !openaiPassthroughEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openaiPassthroughEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              openaiPassthroughEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -3393,11 +3441,14 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="openaiFlattenNamespacesEnabled"
+            :aria-label="t('admin.accounts.openai.flattenNamespaces')"
             data-testid="create-openai-flatten-namespaces-toggle"
             @click="openaiFlattenNamespacesEnabled = !openaiFlattenNamespacesEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openaiFlattenNamespacesEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              openaiFlattenNamespacesEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -3446,10 +3497,13 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="anthropicPassthroughEnabled"
+            :aria-label="t('admin.accounts.anthropic.apiKeyPassthrough')"
             @click="anthropicPassthroughEnabled = !anthropicPassthroughEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              anthropicPassthroughEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              anthropicPassthroughEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -3514,13 +3568,14 @@
           </div>
           <button
             type="button"
+            :aria-label="t('admin.accounts.openai.longContextBilling')"
             data-testid="openai-long-context-billing-toggle"
             role="switch"
             :aria-checked="openAILongContextBillingEnabled"
             @click="toggleOpenAILongContextBilling"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openAILongContextBillingEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              openAILongContextBillingEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -3546,10 +3601,13 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="codexCLIOnlyEnabled"
+            :aria-label="t('admin.accounts.openai.codexCLIOnly')"
             @click="codexCLIOnlyEnabled = !codexCLIOnlyEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              codexCLIOnlyEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              codexCLIOnlyEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -3572,10 +3630,13 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="codexCLIOnlyAppServerEnabled"
+            :aria-label="t('admin.accounts.openai.codexCLIOnlyAppServer')"
             @click="codexCLIOnlyAppServerEnabled = !codexCLIOnlyAppServerEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              codexCLIOnlyAppServerEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              codexCLIOnlyAppServerEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span
@@ -3708,13 +3769,14 @@
         </div>
         <button
           type="button"
+          :aria-label="t('admin.accounts.openai.imagesUrlToB64Json')"
           data-testid="openai-images-url-to-b64-json-toggle"
           role="switch"
           :aria-checked="openAIImagesUrlToB64JsonEnabled"
           @click="openAIImagesUrlToB64JsonEnabled = !openAIImagesUrlToB64JsonEnabled"
           :class="[
             'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-            openAIImagesUrlToB64JsonEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+            openAIImagesUrlToB64JsonEnabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
           ]"
         >
           <span
@@ -3746,10 +3808,13 @@
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="autoPauseOnExpired"
+            :aria-label="t('admin.accounts.autoPauseOnExpired')"
             @click="autoPauseOnExpired = !autoPauseOnExpired"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              autoPauseOnExpired ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              autoPauseOnExpired ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
             ]"
           >
             <span

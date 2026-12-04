@@ -760,12 +760,13 @@
     @apply transition-colors duration-200;
   }
 
-  .switch-active {
+  .switch-active,
+  .peer:checked ~ .switch-track {
     @apply bg-green-500;
   }
 
-  [role='switch'][aria-checked='true'] {
-    @apply bg-green-500;
+  .switch-active:enabled:hover {
+    @apply bg-green-600;
   }
 
   .switch-thumb {

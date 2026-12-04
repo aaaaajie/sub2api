@@ -2,6 +2,7 @@
 import { QUOTA_THRESHOLD_TYPE_FIXED, QUOTA_THRESHOLD_TYPE_PERCENTAGE, type QuotaThresholdType } from '@/constants/account'
 
 defineProps<{
+  label: string
   enabled: boolean | null
   threshold: number | null
   thresholdType: QuotaThresholdType | null
@@ -18,10 +19,13 @@ const emit = defineEmits<{
   <div class="flex items-center gap-1.5">
     <button
       type="button"
+      role="switch"
+      :aria-checked="!!enabled"
+      :aria-label="label"
       @click="emit('update:enabled', !enabled)"
       :class="[
         'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-        enabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+        enabled ? 'switch-active' : 'bg-gray-200 dark:bg-dark-600'
       ]"
     >
       <span
