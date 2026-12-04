@@ -2,7 +2,7 @@
   <article class="flex h-full min-w-0 flex-col rounded-2xl border border-gray-200/90 bg-white p-5 dark:border-white/10 dark:bg-dark-900 sm:p-6">
     <header class="min-w-0">
       <div class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 dark:border-white/10 dark:text-gray-300">
-        <PlatformIcon :platform="plan.group_platform as GroupPlatform | undefined" size="xs" aria-hidden="true" />
+        <PlatformIcon :platform="plan.group_platform as GroupPlatform | undefined" :class="platformIconClass(platform)" size="xs" aria-hidden="true" />
         <span class="min-w-0 break-words [overflow-wrap:anywhere]">{{ platformLabel(platform) }}</span>
       </div>
       <h3
@@ -81,7 +81,7 @@ import type { SubscriptionPlan } from '@/types/payment'
 import type { GroupPlatform, UserSubscription } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-import { platformLabel } from '@/utils/platformColors'
+import { platformIconClass, platformLabel } from '@/utils/platformColors'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
