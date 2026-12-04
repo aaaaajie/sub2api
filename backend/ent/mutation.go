@@ -22101,6 +22101,8 @@ type GroupMutation struct {
 	display_platform                        *string
 	platform                                *string
 	subscription_type                       *string
+	subscription_concurrency                *int
+	addsubscription_concurrency             *int
 	daily_limit_usd                         *float64
 	adddaily_limit_usd                      *float64
 	weekly_limit_usd                        *float64
@@ -23042,6 +23044,62 @@ func (m *GroupMutation) OldSubscriptionType(ctx context.Context) (v string, err 
 // ResetSubscriptionType resets all changes to the "subscription_type" field.
 func (m *GroupMutation) ResetSubscriptionType() {
 	m.subscription_type = nil
+}
+
+// SetSubscriptionConcurrency sets the "subscription_concurrency" field.
+func (m *GroupMutation) SetSubscriptionConcurrency(i int) {
+	m.subscription_concurrency = &i
+	m.addsubscription_concurrency = nil
+}
+
+// SubscriptionConcurrency returns the value of the "subscription_concurrency" field in the mutation.
+func (m *GroupMutation) SubscriptionConcurrency() (r int, exists bool) {
+	v := m.subscription_concurrency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubscriptionConcurrency returns the old "subscription_concurrency" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldSubscriptionConcurrency(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubscriptionConcurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubscriptionConcurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubscriptionConcurrency: %w", err)
+	}
+	return oldValue.SubscriptionConcurrency, nil
+}
+
+// AddSubscriptionConcurrency adds i to the "subscription_concurrency" field.
+func (m *GroupMutation) AddSubscriptionConcurrency(i int) {
+	if m.addsubscription_concurrency != nil {
+		*m.addsubscription_concurrency += i
+	} else {
+		m.addsubscription_concurrency = &i
+	}
+}
+
+// AddedSubscriptionConcurrency returns the value that was added to the "subscription_concurrency" field in this mutation.
+func (m *GroupMutation) AddedSubscriptionConcurrency() (r int, exists bool) {
+	v := m.addsubscription_concurrency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSubscriptionConcurrency resets all changes to the "subscription_concurrency" field.
+func (m *GroupMutation) ResetSubscriptionConcurrency() {
+	m.subscription_concurrency = nil
+	m.addsubscription_concurrency = nil
 }
 
 // SetDailyLimitUsd sets the "daily_limit_usd" field.
@@ -26119,7 +26177,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 71)
+	fields := make([]string, 0, 72)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26173,6 +26231,9 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.subscription_type != nil {
 		fields = append(fields, group.FieldSubscriptionType)
+	}
+	if m.subscription_concurrency != nil {
+		fields = append(fields, group.FieldSubscriptionConcurrency)
 	}
 	if m.daily_limit_usd != nil {
 		fields = append(fields, group.FieldDailyLimitUsd)
@@ -26377,6 +26438,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.Platform()
 	case group.FieldSubscriptionType:
 		return m.SubscriptionType()
+	case group.FieldSubscriptionConcurrency:
+		return m.SubscriptionConcurrency()
 	case group.FieldDailyLimitUsd:
 		return m.DailyLimitUsd()
 	case group.FieldWeeklyLimitUsd:
@@ -26528,6 +26591,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldPlatform(ctx)
 	case group.FieldSubscriptionType:
 		return m.OldSubscriptionType(ctx)
+	case group.FieldSubscriptionConcurrency:
+		return m.OldSubscriptionConcurrency(ctx)
 	case group.FieldDailyLimitUsd:
 		return m.OldDailyLimitUsd(ctx)
 	case group.FieldWeeklyLimitUsd:
@@ -26768,6 +26833,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSubscriptionType(v)
+		return nil
+	case group.FieldSubscriptionConcurrency:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubscriptionConcurrency(v)
 		return nil
 	case group.FieldDailyLimitUsd:
 		v, ok := value.(float64)
@@ -27154,6 +27226,9 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addpeak_rate_multiplier != nil {
 		fields = append(fields, group.FieldPeakRateMultiplier)
 	}
+	if m.addsubscription_concurrency != nil {
+		fields = append(fields, group.FieldSubscriptionConcurrency)
+	}
 	if m.adddaily_limit_usd != nil {
 		fields = append(fields, group.FieldDailyLimitUsd)
 	}
@@ -27241,6 +27316,8 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedRateMultiplier()
 	case group.FieldPeakRateMultiplier:
 		return m.AddedPeakRateMultiplier()
+	case group.FieldSubscriptionConcurrency:
+		return m.AddedSubscriptionConcurrency()
 	case group.FieldDailyLimitUsd:
 		return m.AddedDailyLimitUsd()
 	case group.FieldWeeklyLimitUsd:
@@ -27313,6 +27390,13 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPeakRateMultiplier(v)
+		return nil
+	case group.FieldSubscriptionConcurrency:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSubscriptionConcurrency(v)
 		return nil
 	case group.FieldDailyLimitUsd:
 		v, ok := value.(float64)
@@ -27710,6 +27794,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldSubscriptionType:
 		m.ResetSubscriptionType()
+		return nil
+	case group.FieldSubscriptionConcurrency:
+		m.ResetSubscriptionConcurrency()
 		return nil
 	case group.FieldDailyLimitUsd:
 		m.ResetDailyLimitUsd()

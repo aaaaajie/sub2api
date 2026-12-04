@@ -22,6 +22,8 @@ type SubscriptionSummaryItem struct {
 	MonthlyUsedUSD  float64 `json:"monthly_used_usd,omitempty"`
 	MonthlyLimitUSD float64 `json:"monthly_limit_usd,omitempty"`
 	ExpiresAt       *string `json:"expires_at,omitempty"`
+
+	SubscriptionConcurrency int `json:"subscription_concurrency"`
 }
 
 // SubscriptionProgressInfo represents subscription with progress info
@@ -157,6 +159,7 @@ func (h *SubscriptionHandler) GetSummary(c *gin.Context) {
 			if sub.Group.DailyLimitUSD != nil {
 				item.DailyLimitUSD = *sub.Group.DailyLimitUSD
 			}
+			item.SubscriptionConcurrency = sub.Group.SubscriptionConcurrency
 			if sub.Group.WeeklyLimitUSD != nil {
 				item.WeeklyLimitUSD = *sub.Group.WeeklyLimitUSD
 			}

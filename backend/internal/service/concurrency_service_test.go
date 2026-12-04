@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -86,6 +87,45 @@ func (c *ingressLeaseCacheForTest) ReleaseOpenAIWSIngressLease(ctx context.Conte
 
 var _ ConcurrencyCache = (*stubConcurrencyCacheForTest)(nil)
 var _ OpenAIWSIngressLeaseCache = (*ingressLeaseCacheForTest)(nil)
+
+type unconfirmedSubscriptionSlotCache struct {
+	stubConcurrencyCacheForTest
+	releases atomic.Int64
+}
+
+func (*unconfirmedSubscriptionSlotCache) AcquireSubscriptionSlot(context.Context, int64, int64, int, string) (bool, error) {
+	return true, nil
+}
+
+func (*unconfirmedSubscriptionSlotCache) RefreshSubscriptionSlot(context.Context, int64, int64, string) (bool, error) {
+	return false, errors.New("redis unavailable")
+}
+
+func (c *unconfirmedSubscriptionSlotCache) ReleaseSubscriptionSlot(context.Context, int64, int64, string) error {
+	c.releases.Add(1)
+	return nil
+}
+
+func TestSubscriptionSlotStopsForwardingBeforeUnconfirmedLeaseExpires(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cache := &unconfirmedSubscriptionSlotCache{}
+		result, err := NewConcurrencyService(cache).AcquireSubscriptionSlot(context.Background(), 10, 20, 1)
+		require.NoError(t, err)
+		t.Cleanup(result.ReleaseFunc)
+		require.True(t, result.Acquired)
+		synctest.Wait()
+
+		time.Sleep(subscriptionSlotRefreshInterval)
+		synctest.Wait()
+		require.NoError(t, context.Cause(result.Context), "a single transient error should not stop a request")
+		time.Sleep(subscriptionSlotRefreshInterval)
+		synctest.Wait()
+		require.ErrorIs(t, context.Cause(result.Context), ErrSubscriptionSlotLost)
+		result.ReleaseFunc()
+		result.ReleaseFunc()
+		require.Equal(t, int64(1), cache.releases.Load())
+	})
+}
 
 func (c *stubConcurrencyCacheForTest) AcquireAccountSlot(_ context.Context, _ int64, _ int, _ string) (bool, error) {
 	return c.acquireResult, c.acquireErr

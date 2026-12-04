@@ -524,6 +524,8 @@ export default {
     planCard: {
       rate: 'Rate',
       peakRate: 'Peak Rate',
+      concurrency: 'Concurrent requests',
+      concurrencyShared: 'All API keys you use in this group share this concurrency limit.',
       dailyLimit: 'Daily',
       weeklyLimit: 'Weekly',
       monthlyLimit: 'Monthly',

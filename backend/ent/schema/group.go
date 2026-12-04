@@ -92,6 +92,10 @@ func (Group) Fields() []ent.Field {
 		field.String("subscription_type").
 			MaxLen(20).
 			Default(domain.SubscriptionTypeStandard),
+		field.Int("subscription_concurrency").
+			NonNegative().
+			Default(0).
+			Comment("订阅分组每用户并发上限，0 表示不额外限制"),
 		field.Float("daily_limit_usd").
 			Optional().
 			Nillable().

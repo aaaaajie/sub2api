@@ -71,6 +71,8 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 		ProductName        string   `json:"product_name"`
 		ForSale            bool     `json:"for_sale"`
 		SortOrder          int      `json:"sort_order"`
+
+		SubscriptionConcurrency int `json:"subscription_concurrency"`
 	}
 	groupInfo := h.configService.GetGroupInfoMap(c.Request.Context(), plans)
 	result := make([]planWithPlatform, 0, len(plans))
@@ -85,6 +87,8 @@ func (h *PaymentHandler) GetPlans(c *gin.Context) {
 			Currency:     p.Currency,
 			ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: p.Features,
 			ProductName: p.ProductName, ForSale: p.ForSale, SortOrder: p.SortOrder,
+
+			SubscriptionConcurrency: gi.SubscriptionConcurrency,
 		})
 	}
 	response.Success(c, result)
@@ -146,6 +150,8 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 			Currency:     p.Currency,
 			ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: parseFeatures(p.Features),
 			ProductName: p.ProductName,
+
+			SubscriptionConcurrency: gi.SubscriptionConcurrency,
 		})
 	}
 
@@ -211,6 +217,8 @@ type checkoutPlan struct {
 	ValidityUnit       string   `json:"validity_unit"`
 	Features           []string `json:"features"`
 	ProductName        string   `json:"product_name"`
+
+	SubscriptionConcurrency int `json:"subscription_concurrency"`
 }
 
 // parseFeatures splits a newline-separated features string into a string slice.

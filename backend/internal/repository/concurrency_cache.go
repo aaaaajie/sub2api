@@ -29,10 +29,11 @@ const (
 	// 格式: concurrency:user:{userID}
 	userSlotKeyPrefix = "concurrency:user:"
 	// 格式: concurrency:api_key:{apiKeyID}
-	apiKeySlotKeyPrefix      = "concurrency:api_key:"
-	liveAccountSlotKeyPrefix = "concurrency:live:account:"
-	liveUserSlotKeyPrefix    = "concurrency:live:user:"
-	liveAPIKeySlotKeyPrefix  = "concurrency:live:api_key:"
+	apiKeySlotKeyPrefix       = "concurrency:api_key:"
+	subscriptionSlotKeyPrefix = "concurrency:subscription:"
+	liveAccountSlotKeyPrefix  = "concurrency:live:account:"
+	liveUserSlotKeyPrefix     = "concurrency:live:user:"
+	liveAPIKeySlotKeyPrefix   = "concurrency:live:api_key:"
 	// API-key-scoped client WebSocket ingress leases use a shorter TTL than
 	// ordinary request slots, because idle ingress sessions do not hold a turn slot.
 	openAIWSIngressLeaseKeyPrefix  = "concurrency:openai_ws_ingress:api_key:"
@@ -202,9 +203,9 @@ var (
 		return 1
 	`)
 
-	// acquireOpenAIWSIngressLeaseScript atomically reaps crashed members and
-	// acquires or refreshes one API-key-scoped ingress lease using Redis TIME.
-	acquireOpenAIWSIngressLeaseScript = redis.NewScript(`
+	// acquireSingleKeyLeaseScript atomically reaps expired members and
+	// acquires or refreshes one lease using Redis TIME.
+	acquireSingleKeyLeaseScript = redis.NewScript(`
 		redis.replicate_commands()
 		local key = KEYS[1]
 		local maxConnections = tonumber(ARGV[1])
@@ -226,10 +227,8 @@ var (
 		return 0
 	`)
 
-	// refreshOpenAIWSIngressLeaseScript does not recreate a missing member: a
-	// process that lost its lease must terminate its local WebSocket instead of
-	// silently continuing beyond the distributed cap.
-	refreshOpenAIWSIngressLeaseScript = redis.NewScript(`
+	// refreshSingleKeyLeaseScript confirms ownership without recreating a missing member.
+	refreshSingleKeyLeaseScript = redis.NewScript(`
 		redis.replicate_commands()
 		local key = KEYS[1]
 		local ttl = tonumber(ARGV[1])
@@ -750,11 +749,29 @@ func (c *concurrencyCache) ReleaseAPIKeySlot(ctx context.Context, apiKeyID int64
 	return c.rdb.ZRem(ctx, key, requestID).Err()
 }
 
+func subscriptionSlotKey(userID, groupID int64) string {
+	return fmt.Sprintf("%s%d:%d", subscriptionSlotKeyPrefix, userID, groupID)
+}
+
+func (c *concurrencyCache) AcquireSubscriptionSlot(ctx context.Context, userID, groupID int64, maxConcurrency int, leaseID string) (bool, error) {
+	result, err := acquireSingleKeyLeaseScript.Run(ctx, c.rdb, []string{subscriptionSlotKey(userID, groupID)}, maxConcurrency, service.SubscriptionSlotTTLSeconds, leaseID).Int()
+	return result == 1, err
+}
+
+func (c *concurrencyCache) RefreshSubscriptionSlot(ctx context.Context, userID, groupID int64, leaseID string) (bool, error) {
+	result, err := refreshSingleKeyLeaseScript.Run(ctx, c.rdb, []string{subscriptionSlotKey(userID, groupID)}, service.SubscriptionSlotTTLSeconds, leaseID).Int()
+	return result == 1, err
+}
+
+func (c *concurrencyCache) ReleaseSubscriptionSlot(ctx context.Context, userID, groupID int64, leaseID string) error {
+	return c.rdb.ZRem(ctx, subscriptionSlotKey(userID, groupID), leaseID).Err()
+}
+
 func (c *concurrencyCache) AcquireOpenAIWSIngressLease(ctx context.Context, apiKeyID int64, maxConnections int, leaseID string) (bool, error) {
 	if c == nil || c.rdb == nil || apiKeyID <= 0 || maxConnections <= 0 || leaseID == "" {
 		return false, nil
 	}
-	result, err := acquireOpenAIWSIngressLeaseScript.Run(
+	result, err := acquireSingleKeyLeaseScript.Run(
 		ctx,
 		c.rdb,
 		[]string{openAIWSIngressLeaseKey(apiKeyID)},
@@ -772,7 +789,7 @@ func (c *concurrencyCache) RefreshOpenAIWSIngressLease(ctx context.Context, apiK
 	if c == nil || c.rdb == nil || apiKeyID <= 0 || leaseID == "" {
 		return false, nil
 	}
-	result, err := refreshOpenAIWSIngressLeaseScript.Run(
+	result, err := refreshSingleKeyLeaseScript.Run(
 		ctx,
 		c.rdb,
 		[]string{openAIWSIngressLeaseKey(apiKeyID)},

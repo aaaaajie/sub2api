@@ -732,6 +732,23 @@
             class="space-y-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800"
           >
             <div>
+              <label for="create-subscription-concurrency" class="input-label">{{
+                t("admin.groups.subscription.concurrency")
+              }}</label>
+              <input
+                id="create-subscription-concurrency"
+                v-model.number="createForm.subscription_concurrency"
+                type="number"
+                min="0"
+                step="1"
+                class="input"
+                aria-describedby="create-subscription-concurrency-hint"
+              />
+              <p id="create-subscription-concurrency-hint" class="input-hint">
+                {{ t("admin.groups.subscription.concurrencyHint") }}
+              </p>
+            </div>
+            <div>
               <label class="input-label">{{
                 t("admin.groups.subscription.dailyLimit")
               }}</label>
@@ -2375,6 +2392,23 @@
             v-if="editForm.subscription_type === 'subscription'"
             class="space-y-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800"
           >
+            <div>
+              <label for="edit-subscription-concurrency" class="input-label">{{
+                t("admin.groups.subscription.concurrency")
+              }}</label>
+              <input
+                id="edit-subscription-concurrency"
+                v-model.number="editForm.subscription_concurrency"
+                type="number"
+                min="0"
+                step="1"
+                class="input"
+                aria-describedby="edit-subscription-concurrency-hint"
+              />
+              <p id="edit-subscription-concurrency-hint" class="input-hint">
+                {{ t("admin.groups.subscription.concurrencyHint") }}
+              </p>
+            </div>
             <div>
               <label class="input-label">{{
                 t("admin.groups.subscription.dailyLimit")
@@ -5007,6 +5041,7 @@ const createForm = reactive({
   rate_multiplier: 1.0,
   is_exclusive: false,
   subscription_type: "standard" as SubscriptionType,
+  subscription_concurrency: 0 as number | "",
   daily_limit_usd: null as number | null,
   weekly_limit_usd: null as number | null,
   monthly_limit_usd: null as number | null,
@@ -5378,6 +5413,7 @@ const editForm = reactive({
   is_exclusive: false,
   status: "active" as "active" | "inactive",
   subscription_type: "standard" as SubscriptionType,
+  subscription_concurrency: 0 as number | "",
   daily_limit_usd: null as number | null,
   weekly_limit_usd: null as number | null,
   monthly_limit_usd: null as number | null,
@@ -5858,6 +5894,7 @@ const closeCreateModal = () => {
   createForm.rate_multiplier = 1.0;
   createForm.is_exclusive = false;
   createForm.subscription_type = "standard";
+  createForm.subscription_concurrency = 0;
   createForm.daily_limit_usd = null;
   createForm.weekly_limit_usd = null;
   createForm.monthly_limit_usd = null;
@@ -6002,6 +6039,10 @@ const handleCreateGroup = async () => {
     // 构建请求数据，包含模型路由配置
     const requestData = {
       ...createGroupForm,
+      subscription_concurrency:
+        createForm.subscription_type === "subscription"
+          ? createForm.subscription_concurrency || 0
+          : undefined,
       force_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
         createForm.force_openai_fast,
@@ -6160,6 +6201,7 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.is_exclusive = group.is_exclusive;
   editForm.status = group.status;
   editForm.subscription_type = group.subscription_type || "standard";
+  editForm.subscription_concurrency = group.subscription_concurrency ?? 0;
   editForm.daily_limit_usd = group.daily_limit_usd;
   editForm.weekly_limit_usd = group.weekly_limit_usd;
   editForm.monthly_limit_usd = group.monthly_limit_usd;
@@ -6363,6 +6405,10 @@ const handleUpdateGroup = async () => {
     // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
     const payload = {
       ...editForm,
+      subscription_concurrency:
+        editForm.subscription_type === "subscription"
+          ? editForm.subscription_concurrency || 0
+          : undefined,
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,

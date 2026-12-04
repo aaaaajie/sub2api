@@ -18,6 +18,33 @@ func ptrString[T ~string](v T) *string {
 	return &s
 }
 
+func TestAdminService_SubscriptionConcurrency(t *testing.T) {
+	ctx := context.Background()
+	repo := &groupRepoStubForAdmin{createID: 10}
+	svc := &adminServiceImpl{groupRepo: repo}
+	created, err := svc.CreateGroup(ctx, &CreateGroupInput{
+		Name: "Day pass", Platform: PlatformOpenAI, RateMultiplier: 1,
+		SubscriptionType: SubscriptionTypeSubscription, SubscriptionConcurrency: 1,
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, repo.created.SubscriptionConcurrency)
+	require.Equal(t, 1, cloneGroupForDuplicate(created, "op-1").SubscriptionConcurrency)
+	repo.getByID = created
+
+	_, err = svc.UpdateGroup(ctx, created.ID, &UpdateGroupInput{Name: "Day pass renamed"})
+	require.NoError(t, err)
+	require.Equal(t, 1, repo.updated.SubscriptionConcurrency)
+
+	zero := 0
+	_, err = svc.UpdateGroup(ctx, created.ID, &UpdateGroupInput{SubscriptionConcurrency: &zero})
+	require.NoError(t, err)
+	require.Zero(t, repo.updated.SubscriptionConcurrency)
+
+	negative := -1
+	_, err = svc.UpdateGroup(ctx, created.ID, &UpdateGroupInput{SubscriptionConcurrency: &negative})
+	require.Equal(t, "INVALID_SUBSCRIPTION_CONCURRENCY", infraerrors.FromError(err).Reason)
+}
+
 // groupRepoStubForAdmin 用于测试 AdminService 的 GroupRepository Stub
 type groupRepoStubForAdmin struct {
 	created  *Group // 记录 Create 调用的参数

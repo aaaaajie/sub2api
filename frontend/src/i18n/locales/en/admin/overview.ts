@@ -1072,6 +1072,8 @@ export default {
         typeNotEditable: 'Billing type cannot be changed after group creation.',
         standard: 'Standard (Balance)',
         subscription: 'Subscription (Quota)',
+        concurrency: 'Concurrent requests per user',
+        concurrencyHint: 'All API keys a user has in this group share the limit. Set to 0 to use the user’s site-wide limit alone.',
         dailyLimit: 'Daily Limit (USD)',
         weeklyLimit: 'Weekly Limit (USD)',
         monthlyLimit: 'Monthly Limit (USD)',

@@ -114,6 +114,7 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 		DuplicateOperationID:            operationID,
 		SubscriptionType:                source.SubscriptionType,
 		DailyLimitUSD:                   cloneGroupValuePointer(source.DailyLimitUSD),
+		SubscriptionConcurrency:         source.SubscriptionConcurrency,
 		WeeklyLimitUSD:                  cloneGroupValuePointer(source.WeeklyLimitUSD),
 		MonthlyLimitUSD:                 cloneGroupValuePointer(source.MonthlyLimitUSD),
 		DefaultValidityDays:             source.DefaultValidityDays,

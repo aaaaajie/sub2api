@@ -125,6 +125,15 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		return
 	}
 
+	subscriptionRelease, slotErr := h.concurrencyHelper.holdSubscriptionRequestSlot(c)
+	if slotErr != nil {
+		h.handleConcurrencyError(c, slotErr, "subscription", false)
+		return
+	}
+	if subscriptionRelease != nil {
+		defer subscriptionRelease()
+	}
+
 	// Use exactly the same scheduling as other requests (SelectAccountWithLoadAwareness handles load, rate limit, sticky, etc.)
 	groupID := apiKey.GroupID
 	if groupID == nil {
