@@ -808,9 +808,7 @@ describe('user KeysView column settings', () => {
       getDashboardApiKeysUsage.mockReturnValue(new Promise((resolve) => { resolveUsage = resolve }))
       const wrapper = await mountView()
 
-      const table = wrapper.findComponent({ name: 'DataTable' })
-      expect(table.props('loading')).toBe(false)
-      expect(table.props('data')).toHaveLength(1)
+      expect(wrapper.get('article').text()).toContain('test-key')
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(true)
 
       resolveUsage({
@@ -827,7 +825,21 @@ describe('user KeysView column settings', () => {
       const wrapper = await mountView()
 
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
-      expect(wrapper.get('[data-test="usage"]').text()).toContain('$0.0000')
+      const usage = () => wrapper.get('[data-test="usage"]').text()
+      expect(usage()).not.toContain('$')
+      expect(usage()).toContain('—')
+
+      getDashboardApiKeysUsage.mockResolvedValueOnce({
+        stats: { 1: { api_key_id: 1, today_actual_cost: 0, total_actual_cost: 12 } },
+      })
+      wrapper.findComponent(SearchInputStub).vm.$emit('search')
+      await flushPromises()
+      expect(usage()).toContain('$0.0000')
+      expect(usage()).toContain('$12.0000')
+
+      wrapper.findComponent(SearchInputStub).vm.$emit('search')
+      await flushPromises()
+      expect(usage()).not.toContain('$')
       consoleError.mockRestore()
     })
   })
