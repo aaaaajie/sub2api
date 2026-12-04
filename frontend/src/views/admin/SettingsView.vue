@@ -8159,10 +8159,13 @@
                     <div class="flex items-center gap-2">
                       <button
                         type="button"
+                        role="switch"
+                        :aria-checked="form.payment_cancel_rate_limit_enabled"
+                        :aria-label="t('admin.settings.payment.cancelRateLimit')"
                         :class="[
                           'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
                           form.payment_cancel_rate_limit_enabled
-                            ? 'bg-primary-500'
+                            ? 'switch-active'
                             : 'bg-gray-300 dark:bg-dark-600',
                         ]"
                         @click="
@@ -8249,10 +8252,13 @@
                     <div class="flex items-center gap-2">
                       <button
                         type="button"
+                        role="switch"
+                        :aria-checked="form.payment_alipay_force_qrcode"
+                        :aria-label="t('admin.settings.payment.alipayForceQRCode')"
                         :class="[
                           'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
                           form.payment_alipay_force_qrcode
-                            ? 'bg-primary-500'
+                            ? 'switch-active'
                             : 'bg-gray-300 dark:bg-dark-600',
                         ]"
                         @click="
@@ -8281,10 +8287,13 @@
                     <div class="flex items-center gap-2">
                       <button
                         type="button"
+                        role="switch"
+                        :aria-checked="form.payment_alipay_mobile_precreate_deep_link"
+                        :aria-label="t('admin.settings.payment.alipayMobilePrecreateDeepLink')"
                         :class="[
                           'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
                           form.payment_alipay_mobile_precreate_deep_link
-                            ? 'bg-primary-500'
+                            ? 'switch-active'
                             : 'bg-gray-300 dark:bg-dark-600',
                         ]"
                         @click="
@@ -8793,12 +8802,15 @@
                     >
                       <input
                         type="checkbox"
+                        role="switch"
                         :checked="!entry.disabled"
+                        :aria-label="`${t('admin.settings.quotaNotify.emails')} ${entry.email || index + 1}`"
                         @change="entry.disabled = !entry.disabled"
                         class="sr-only peer"
                       />
                       <div
-                        class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:after:border-gray-500 peer-checked:bg-green-500"
+                        class="w-9 h-5 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:after:border-gray-500"
+                        :class="entry.disabled ? 'bg-gray-200 dark:bg-gray-600' : 'switch-active'"
                       ></div>
                     </label>
                     <input
