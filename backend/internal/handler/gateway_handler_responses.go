@@ -151,7 +151,8 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		h.handleConcurrencyError(c, err, "user", streamStarted)
 		return
 	}
-	userReleaseFunc = wrapReleaseOnDone(c.Request.Context(), userReleaseFunc)
+	requestCtx = c.Request.Context()
+	userReleaseFunc = wrapReleaseOnDone(requestCtx, userReleaseFunc)
 	if userReleaseFunc != nil {
 		defer userReleaseFunc()
 	}

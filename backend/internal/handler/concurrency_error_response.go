@@ -15,6 +15,12 @@ const (
 )
 
 func concurrencyErrorResponse(err error, slotType string) (int, string, string, string) {
+	switch {
+	case errors.Is(err, errSubscriptionConcurrency):
+		return http.StatusTooManyRequests, "rate_limit_error", "subscription_concurrency_limit", errSubscriptionConcurrency.Error()
+	case errors.Is(err, errSubscriptionInactive):
+		return http.StatusForbidden, "permission_error", "subscription_inactive", errSubscriptionInactive.Error()
+	}
 	var waitQueueFullErr *WaitQueueFullError
 	if errors.As(err, &waitQueueFullErr) {
 		return http.StatusTooManyRequests, "rate_limit_error", gatewayQueueFullCode,

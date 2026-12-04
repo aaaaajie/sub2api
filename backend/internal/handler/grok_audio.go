@@ -45,6 +45,14 @@ func (h *OpenAIGatewayHandler) GrokRealtime(c *gin.Context) {
 	}
 
 	reqLog := requestLogger(c, "handler.openai_gateway.grok_realtime")
+	subscriptionRelease, err := h.concurrencyHelper.holdSubscriptionRequestSlot(c)
+	if err != nil {
+		h.handleConcurrencyError(c, err, "subscription", false)
+		return
+	}
+	if subscriptionRelease != nil {
+		defer subscriptionRelease()
+	}
 	model := c.Query("model")
 	if strings.TrimSpace(model) == "" {
 		model = "grok-voice-latest"
@@ -232,6 +240,14 @@ func (h *OpenAIGatewayHandler) GrokVoice(c *gin.Context, endpoint string) {
 			h.openAISecurityAuditError(c, decision)
 			return
 		}
+	}
+	subscriptionRelease, err := h.concurrencyHelper.holdSubscriptionRequestSlot(c)
+	if err != nil {
+		h.handleConcurrencyError(c, err, "subscription", false)
+		return
+	}
+	if subscriptionRelease != nil {
+		defer subscriptionRelease()
 	}
 	// 余额模式在途预留（与计费同口径估算；计费任务扣减余额缓存后才释放）。
 	inflightDone, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, grokVoiceInflightEstimate(endpoint, body))

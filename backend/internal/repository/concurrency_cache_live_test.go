@@ -71,3 +71,80 @@ func TestLiveLeaseExpiresWithoutRefresh(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, refreshed)
 }
+
+func TestSubscriptionSlotScopesByUserAndGroup(t *testing.T) {
+	redisServer := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	firstInstance := service.NewConcurrencyService(NewConcurrencyCache(client, 15, 900))
+	secondInstance := service.NewConcurrencyService(NewConcurrencyCache(client, 15, 900))
+	ctx := context.Background()
+
+	requestCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	first, err := firstInstance.AcquireSubscriptionSlot(requestCtx, 10, 20, 1)
+	require.NoError(t, err)
+	require.True(t, first.Acquired)
+	t.Cleanup(first.ReleaseFunc)
+
+	blocked, err := secondInstance.AcquireSubscriptionSlot(ctx, 10, 20, 1)
+	require.NoError(t, err)
+	require.False(t, blocked.Acquired)
+
+	otherGroup, err := secondInstance.AcquireSubscriptionSlot(ctx, 10, 21, 1)
+	require.NoError(t, err)
+	require.True(t, otherGroup.Acquired)
+	t.Cleanup(otherGroup.ReleaseFunc)
+
+	otherUser, err := secondInstance.AcquireSubscriptionSlot(ctx, 11, 20, 1)
+	require.NoError(t, err)
+	require.True(t, otherUser.Acquired)
+	t.Cleanup(otherUser.ReleaseFunc)
+
+	cancel()
+	require.Eventually(t, func() bool {
+		return !redisServer.Exists(subscriptionSlotKey(10, 20))
+	}, time.Second, time.Millisecond)
+	second, err := secondInstance.AcquireSubscriptionSlot(ctx, 10, 20, 1)
+	require.NoError(t, err)
+	require.True(t, second.Acquired)
+	t.Cleanup(second.ReleaseFunc)
+	first.ReleaseFunc()
+	blocked, err = firstInstance.AcquireSubscriptionSlot(ctx, 10, 20, 1)
+	require.NoError(t, err)
+	require.False(t, blocked.Acquired, "a repeated release must keep the newer slot occupied")
+}
+
+func TestSubscriptionSlotRefreshExtendsLeaseWithoutRecreatingExpiredLease(t *testing.T) {
+	redisServer := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	cache := NewConcurrencyCache(client, 15, 900).(service.SubscriptionSlotCache)
+	ctx := context.Background()
+	const leaseTTL = service.SubscriptionSlotTTLSeconds * time.Second
+	start := time.Now()
+	redisServer.SetTime(start)
+
+	acquired, err := cache.AcquireSubscriptionSlot(ctx, 10, 20, 1, "first")
+	require.NoError(t, err)
+	require.True(t, acquired)
+	redisServer.SetTime(start.Add(leaseTTL / 2))
+	redisServer.FastForward(leaseTTL / 2)
+	refreshed, err := cache.RefreshSubscriptionSlot(ctx, 10, 20, "first")
+	require.NoError(t, err)
+	require.True(t, refreshed)
+
+	redisServer.SetTime(start.Add(leaseTTL + time.Second))
+	redisServer.FastForward(leaseTTL/2 + time.Second)
+	acquired, err = cache.AcquireSubscriptionSlot(ctx, 10, 20, 1, "second")
+	require.NoError(t, err)
+	require.False(t, acquired, "the refresh must keep an active request past its original expiry")
+
+	redisServer.FastForward(leaseTTL / 2)
+	refreshed, err = cache.RefreshSubscriptionSlot(ctx, 10, 20, "first")
+	require.NoError(t, err)
+	require.False(t, refreshed)
+	acquired, err = cache.AcquireSubscriptionSlot(ctx, 10, 20, 1, "second")
+	require.NoError(t, err)
+	require.True(t, acquired)
+}

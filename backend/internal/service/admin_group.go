@@ -403,6 +403,9 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	if input.RateMultiplier <= 0 {
 		return nil, errors.New("rate_multiplier must be > 0")
 	}
+	if input.SubscriptionConcurrency < 0 {
+		return nil, infraerrors.BadRequest("INVALID_SUBSCRIPTION_CONCURRENCY", "subscription_concurrency must be non-negative")
+	}
 	if input.DisplayPlatform != "" && !domain.IsGroupPlatform(input.DisplayPlatform) {
 		return nil, infraerrors.BadRequest("INVALID_DISPLAY_PLATFORM", "Unknown display platform")
 	}
@@ -595,6 +598,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		Status:                          StatusActive,
 		SubscriptionType:                subscriptionType,
 		DailyLimitUSD:                   dailyLimit,
+		SubscriptionConcurrency:         input.SubscriptionConcurrency,
 		WeeklyLimitUSD:                  weeklyLimit,
 		MonthlyLimitUSD:                 monthlyLimit,
 		LongContextPricingEnabled:       input.LongContextPricingEnabled,
@@ -850,6 +854,12 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	// 订阅相关字段
 	if input.SubscriptionType != "" {
 		group.SubscriptionType = input.SubscriptionType
+	}
+	if input.SubscriptionConcurrency != nil {
+		if *input.SubscriptionConcurrency < 0 {
+			return nil, infraerrors.BadRequest("INVALID_SUBSCRIPTION_CONCURRENCY", "subscription_concurrency must be non-negative")
+		}
+		group.SubscriptionConcurrency = *input.SubscriptionConcurrency
 	}
 	// 限额字段：nil 表示不修改，负数表示"无限制"，0 表示"不允许用量"，正数表示具体限额。
 	if input.DailyLimitUSD != nil {

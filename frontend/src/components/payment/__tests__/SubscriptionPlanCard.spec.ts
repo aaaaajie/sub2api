@@ -19,6 +19,7 @@ const i18n = createI18n({
         perMonth: "month",
         models: "Models",
         planCard: {
+          concurrency: "Concurrent requests",
           quota: "Quota",
           rate: "Rate",
           unlimited: "Unlimited",
@@ -52,6 +53,14 @@ const mountPlanCard = (groupPlatform: string, overrides: Partial<SubscriptionPla
   });
 
 describe("SubscriptionPlanCard", () => {
+  it("shows the subscription's concurrency cap independently of the usage quota", () => {
+    const text = mountPlanCard("openai", { subscription_concurrency: 1 }).text();
+
+    expect(text).toContain("Concurrent requests1");
+    expect(text).toContain("QuotaUnlimited");
+    expect(mountPlanCard("openai", { subscription_concurrency: 0 }).text()).not.toContain("Concurrent requests");
+  });
+
   it("does not show Antigravity model scopes for OpenAI plans", () => {
     const text = mountPlanCard("openai").text();
 

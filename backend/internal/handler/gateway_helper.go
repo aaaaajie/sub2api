@@ -268,7 +268,22 @@ func (h *ConcurrencyHelper) TryAcquireAccountSlot(ctx context.Context, accountID
 // For streaming requests, sends ping events during the wait.
 // streamStarted is updated if streaming response has begun.
 func (h *ConcurrencyHelper) AcquireUserSlotWithWait(c *gin.Context, userID int64, maxConcurrency int, isStream bool, streamStarted *bool) (func(), error) {
-	return h.acquireUserSlotWithWaitTimeout(c, userID, maxConcurrency, maxConcurrencyWait, isStream, streamStarted)
+	subscriptionRelease, err := h.holdSubscriptionRequestSlot(c)
+	if err != nil {
+		return nil, err
+	}
+	release, err := h.acquireUserSlotWithWaitTimeout(c, userID, maxConcurrency, maxConcurrencyWait, isStream, streamStarted)
+	if subscriptionRelease == nil {
+		return release, err
+	}
+	if err != nil {
+		subscriptionRelease()
+		return nil, err
+	}
+	return func() {
+		subscriptionRelease()
+		release()
+	}, nil
 }
 
 func (h *ConcurrencyHelper) acquireUserSlotWithWaitTimeout(c *gin.Context, userID int64, maxConcurrency int, timeout time.Duration, isStream bool, streamStarted *bool) (func(), error) {

@@ -134,7 +134,14 @@
                     <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.quota') }}</span>
                     <div class="text-lg font-semibold text-gray-800 dark:text-gray-200">{{ t('payment.planCard.unlimited') }}</div>
                   </div>
+                  <div v-if="selectedPlan.subscription_concurrency">
+                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.concurrency') }}</span>
+                    <div class="text-lg font-semibold tabular-nums text-gray-800 dark:text-gray-200">{{ selectedPlan.subscription_concurrency }}</div>
+                  </div>
                 </div>
+                <p v-if="selectedPlan.subscription_concurrency" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('payment.planCard.concurrencyShared') }}
+                </p>
               </div>
               <div v-if="enabledMethods.length >= 1" class="card p-6">
                 <PaymentMethodSelector
@@ -193,6 +200,7 @@
                         <span>{{ t('payment.planCard.rate') }}: ×{{ sub.group?.rate_multiplier ?? 1 }}</span>
                         <span v-if="subscriptionHasPeakRate(sub)">{{ t('payment.planCard.peakRate') }}: {{ subscriptionPeakRateLabel(sub) }}</span>
                         <span v-if="sub.group?.daily_limit_usd == null && sub.group?.weekly_limit_usd == null && sub.group?.monthly_limit_usd == null">{{ t('payment.planCard.quota') }}: {{ t('payment.planCard.unlimited') }}</span>
+                        <span v-if="sub.group?.subscription_concurrency">{{ t('payment.planCard.concurrency') }} {{ sub.group.subscription_concurrency }}</span>
                         <span v-if="sub.expires_at">{{ t('userSubscriptions.daysRemaining', { days: getDaysRemaining(sub.expires_at) }) }}</span>
                         <span v-else>{{ t('userSubscriptions.noExpiration') }}</span>
                       </div>

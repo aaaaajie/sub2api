@@ -548,6 +548,8 @@ export default {
     planCard: {
       rate: '倍率',
       peakRate: '高峰倍率',
+      concurrency: '并发上限',
+      concurrencyShared: '同一账号在该分组的所有 API 密钥共享此并发上限。',
       dailyLimit: '日限额',
       weeklyLimit: '周限额',
       monthlyLimit: '月限额',

@@ -54,6 +54,9 @@
                   <span v-if="subscriptionHasPeakRate(subscription)" class="text-amber-700 dark:text-amber-300">
                     {{ t('payment.planCard.peakRate') }}: {{ subscriptionPeakRateLabel(subscription) }}
                   </span>
+                  <span v-if="subscription.group?.subscription_concurrency">
+                    {{ t('payment.planCard.concurrency') }} {{ subscription.group.subscription_concurrency }}
+                  </span>
                 </div>
               </div>
             </div>

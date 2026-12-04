@@ -309,7 +309,8 @@ func (s *ConcurrencyService) SetAccountLoadBatchCacheTTL(ttl time.Duration) {
 // AcquireResult represents the result of acquiring a concurrency slot
 type AcquireResult struct {
 	Acquired    bool
-	ReleaseFunc func() // Must be called when done (typically via defer)
+	ReleaseFunc func()          // Must be called when done (typically via defer)
+	Context     context.Context // Set by a renewable subscription slot and canceled if the lease is lost.
 }
 
 type AccountWithConcurrency struct {

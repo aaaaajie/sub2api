@@ -266,6 +266,20 @@ func (_c *GroupCreate) SetNillableSubscriptionType(v *string) *GroupCreate {
 	return _c
 }
 
+// SetSubscriptionConcurrency sets the "subscription_concurrency" field.
+func (_c *GroupCreate) SetSubscriptionConcurrency(v int) *GroupCreate {
+	_c.mutation.SetSubscriptionConcurrency(v)
+	return _c
+}
+
+// SetNillableSubscriptionConcurrency sets the "subscription_concurrency" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableSubscriptionConcurrency(v *int) *GroupCreate {
+	if v != nil {
+		_c.SetSubscriptionConcurrency(*v)
+	}
+	return _c
+}
+
 // SetDailyLimitUsd sets the "daily_limit_usd" field.
 func (_c *GroupCreate) SetDailyLimitUsd(v float64) *GroupCreate {
 	_c.mutation.SetDailyLimitUsd(v)
@@ -1157,6 +1171,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultSubscriptionType
 		_c.mutation.SetSubscriptionType(v)
 	}
+	if _, ok := _c.mutation.SubscriptionConcurrency(); !ok {
+		v := group.DefaultSubscriptionConcurrency
+		_c.mutation.SetSubscriptionConcurrency(v)
+	}
 	if _, ok := _c.mutation.DefaultValidityDays(); !ok {
 		v := group.DefaultDefaultValidityDays
 		_c.mutation.SetDefaultValidityDays(v)
@@ -1373,6 +1391,14 @@ func (_c *GroupCreate) check() error {
 	if v, ok := _c.mutation.SubscriptionType(); ok {
 		if err := group.SubscriptionTypeValidator(v); err != nil {
 			return &ValidationError{Name: "subscription_type", err: fmt.Errorf(`ent: validator failed for field "Group.subscription_type": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.SubscriptionConcurrency(); !ok {
+		return &ValidationError{Name: "subscription_concurrency", err: errors.New(`ent: missing required field "Group.subscription_concurrency"`)}
+	}
+	if v, ok := _c.mutation.SubscriptionConcurrency(); ok {
+		if err := group.SubscriptionConcurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "subscription_concurrency", err: fmt.Errorf(`ent: validator failed for field "Group.subscription_concurrency": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.DefaultValidityDays(); !ok {
@@ -1610,6 +1636,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SubscriptionType(); ok {
 		_spec.SetField(group.FieldSubscriptionType, field.TypeString, value)
 		_node.SubscriptionType = value
+	}
+	if value, ok := _c.mutation.SubscriptionConcurrency(); ok {
+		_spec.SetField(group.FieldSubscriptionConcurrency, field.TypeInt, value)
+		_node.SubscriptionConcurrency = value
 	}
 	if value, ok := _c.mutation.DailyLimitUsd(); ok {
 		_spec.SetField(group.FieldDailyLimitUsd, field.TypeFloat64, value)
@@ -2198,6 +2228,24 @@ func (u *GroupUpsert) SetSubscriptionType(v string) *GroupUpsert {
 // UpdateSubscriptionType sets the "subscription_type" field to the value that was provided on create.
 func (u *GroupUpsert) UpdateSubscriptionType() *GroupUpsert {
 	u.SetExcluded(group.FieldSubscriptionType)
+	return u
+}
+
+// SetSubscriptionConcurrency sets the "subscription_concurrency" field.
+func (u *GroupUpsert) SetSubscriptionConcurrency(v int) *GroupUpsert {
+	u.Set(group.FieldSubscriptionConcurrency, v)
+	return u
+}
+
+// UpdateSubscriptionConcurrency sets the "subscription_concurrency" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateSubscriptionConcurrency() *GroupUpsert {
+	u.SetExcluded(group.FieldSubscriptionConcurrency)
+	return u
+}
+
+// AddSubscriptionConcurrency adds v to the "subscription_concurrency" field.
+func (u *GroupUpsert) AddSubscriptionConcurrency(v int) *GroupUpsert {
+	u.Add(group.FieldSubscriptionConcurrency, v)
 	return u
 }
 
@@ -3405,6 +3453,27 @@ func (u *GroupUpsertOne) SetSubscriptionType(v string) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateSubscriptionType() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateSubscriptionType()
+	})
+}
+
+// SetSubscriptionConcurrency sets the "subscription_concurrency" field.
+func (u *GroupUpsertOne) SetSubscriptionConcurrency(v int) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetSubscriptionConcurrency(v)
+	})
+}
+
+// AddSubscriptionConcurrency adds v to the "subscription_concurrency" field.
+func (u *GroupUpsertOne) AddSubscriptionConcurrency(v int) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddSubscriptionConcurrency(v)
+	})
+}
+
+// UpdateSubscriptionConcurrency sets the "subscription_concurrency" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateSubscriptionConcurrency() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateSubscriptionConcurrency()
 	})
 }
 
@@ -4928,6 +4997,27 @@ func (u *GroupUpsertBulk) SetSubscriptionType(v string) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateSubscriptionType() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateSubscriptionType()
+	})
+}
+
+// SetSubscriptionConcurrency sets the "subscription_concurrency" field.
+func (u *GroupUpsertBulk) SetSubscriptionConcurrency(v int) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetSubscriptionConcurrency(v)
+	})
+}
+
+// AddSubscriptionConcurrency adds v to the "subscription_concurrency" field.
+func (u *GroupUpsertBulk) AddSubscriptionConcurrency(v int) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddSubscriptionConcurrency(v)
+	})
+}
+
+// UpdateSubscriptionConcurrency sets the "subscription_concurrency" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateSubscriptionConcurrency() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateSubscriptionConcurrency()
 	})
 }
 

@@ -1069,6 +1069,8 @@ export default {
         typeNotEditable: '分组创建后无法修改计费类型。',
         standard: '标准（余额）',
         subscription: '订阅（配额）',
+        concurrency: '每用户并发上限',
+        concurrencyHint: '同一用户在此分组的所有 API 密钥共用并发。填 0 则沿用用户的全站并发限制。',
         dailyLimit: '每日限额（USD）',
         weeklyLimit: '每周限额（USD）',
         monthlyLimit: '每月限额（USD）',
