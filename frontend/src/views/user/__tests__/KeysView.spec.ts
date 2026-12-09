@@ -349,6 +349,9 @@ describe('user KeysView column settings', () => {
         { value: 'gpt-6.2-astra', label: 'gpt-6.2-astra' },
         { value: 'gpt-6.2-sol', label: 'gpt-6.2-sol' },
       ])
+      const transportSelect = wrapper.findAllComponents({ name: 'Select' })
+        .find((select) => select.attributes('id') === 'ccs-codex-transport')!
+      expect(transportSelect.props('modelValue')).toBe('http')
       catalogSelect.vm.$emit('update:modelValue', 'gpt-6.2-astra')
       await nextTick()
       await wrapper.get('[data-tour="ccs-confirm"]').trigger('click')
@@ -358,6 +361,7 @@ describe('user KeysView column settings', () => {
       const payload = JSON.parse(atob(params.get('config')!)) as { config: string }
       expect(params.get('model')).toBe('gpt-6.2-astra')
       expect(payload.config).toContain('model = "gpt-6.2-astra"')
+      expect(payload.config).toContain('supports_websockets = false')
     } finally {
       wrapper.unmount()
       open.mockRestore()
@@ -386,6 +390,7 @@ describe('user KeysView column settings', () => {
       await getButtonByText(wrapper, 'keys.ccsClientSelect.codex').trigger('click')
       await flushPromises()
       expect(catalogSelect().props('modelValue')).toBe('codex-primary')
+      expect(wrapper.find('#ccs-codex-transport').exists()).toBe(false)
 
       await getButtonByText(wrapper, 'keys.ccsClientSelect.claudeCode').trigger('click')
       await flushPromises()
@@ -447,6 +452,67 @@ describe('user KeysView column settings', () => {
     expect(wrapper.text()).not.toContain('stale error')
     expect(wrapper.text()).not.toContain('keys.ccsClientSelect.modelsEmpty')
     wrapper.unmount()
+  })
+
+  it.each([
+    { platform: 'openai', choice: 'codex', app: 'codex' },
+    { platform: 'antigravity', choice: 'geminiCli', app: 'gemini' },
+  ] as const)('imports a $platform key to CC Switch after confirming $choice', async ({ platform, choice, app }) => {
+    listKeys.mockResolvedValueOnce({
+      items: [{ ...createApiKey(), group_id: 1, group: { id: 1, name: 'Test group', platform } }],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      models: [{ slug: 'gpt-6.2-sol', visibility: 'list' }],
+    })))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = await mountView()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    try {
+      const importButton = wrapper.get('button[aria-label="keys.importToCcSwitch"]')
+      await importButton.trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+      await wrapper.get('[data-test="close-dialog"]').trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(open).not.toHaveBeenCalled()
+
+      await importButton.trigger('click')
+      await getButtonByText(wrapper, `keys.ccsClientSelect.${choice}`).trigger('click')
+      await flushPromises()
+      expect(open).not.toHaveBeenCalled()
+      if (app === 'codex') {
+        const transportSelect = wrapper.findAllComponents({ name: 'Select' })
+          .find((select) => select.attributes('id') === 'ccs-codex-transport')!
+        transportSelect.vm.$emit('update:modelValue', 'websocket')
+        await nextTick()
+      }
+      await wrapper.get('[data-tour="ccs-confirm"]').trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(open).toHaveBeenCalledTimes(1)
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ccswitch:\/\/v1\/import\?/), '_self')
+      const params = new URL(open.mock.calls[0][0] as string).searchParams
+      expect(params.get('app')).toBe(app)
+
+      if (app === 'gemini') {
+        expect(fetchMock).not.toHaveBeenCalled()
+        expect(params.get('endpoint')).toBe(`${window.location.origin}/antigravity`)
+        expect(params.has('config')).toBe(false)
+      } else {
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
+        const [, provider] = config.split('[model_providers.sub2api]\n')
+        expect(provider).toContain('\nsupports_websockets = true\n')
+        expect(provider).toContain(`base_url = "${window.location.origin}"`)
+        expect(provider).toContain('experimental_bearer_token = "sk-test-key"')
+      }
+    } finally {
+      open.mockRestore()
+      wrapper.unmount()
+    }
   })
 
   it.each([

@@ -1164,7 +1164,17 @@
             :aria-label="t('keys.ccsClientSelect.defaultModel')"
             :placeholder="t(ccsModelsLoading ? 'common.loading' : 'keys.ccsClientSelect.selectDefaultModel')"
             :disabled="ccsModelsLoading || ccsModelOptions.length === 0"
-            dropdown-class="ccs-model-dropdown"
+            dropdown-class="ccs-select-dropdown"
+          />
+        </div>
+        <div v-if="canSelectCcsCodexTransport" class="key-form">
+          <label for="ccs-codex-transport" class="input-label">{{ t('keys.ccsClientSelect.transport') }}</label>
+          <Select
+            id="ccs-codex-transport"
+            v-model="selectedCcsCodexTransport"
+            :options="ccsCodexTransportOptions"
+            :aria-label="t('keys.ccsClientSelect.transport')"
+            dropdown-class="ccs-select-dropdown"
           />
         </div>
         <div v-if="!ccsModelsLoading && ccsModelsUnavailable" class="flex items-center justify-between gap-3 text-xs text-amber-600 dark:text-amber-400">
@@ -1299,7 +1309,9 @@ import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, typ
 import {
   CC_SWITCH_USAGE_SCRIPT,
   buildCcSwitchImportDeeplink,
-  type CcSwitchClientType
+  canUseCcSwitchCodexWebSocket,
+  type CcSwitchClientType,
+  type CcSwitchCodexTransport
 } from '@/utils/ccswitchImport'
 
 // Helper to format date for datetime-local input
@@ -1418,6 +1430,14 @@ const showCcsClientSelect = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
 const selectedCcsClient = ref<CcSwitchClientType | null>(null)
 const selectedCcsModel = ref('')
+const selectedCcsCodexTransport = ref<CcSwitchCodexTransport>('http')
+const canSelectCcsCodexTransport = computed(() =>
+  selectedCcsClient.value === 'codex' && canUseCcSwitchCodexWebSocket(pendingCcsRow.value?.group?.platform)
+)
+const ccsCodexTransportOptions = computed(() => [
+  { value: 'http', label: t('keys.ccsClientSelect.codexHttp') },
+  { value: 'websocket', label: t('keys.ccsClientSelect.codexWebSocket') }
+])
 const ccsModelOptions = ref<{ value: string; label: string }[]>([])
 const ccsModelsLoading = ref(false)
 const ccsModelsUnavailable = ref(false)
@@ -2192,6 +2212,7 @@ const importToCcswitch = (row: ApiKey) => {
   pendingCcsRow.value = row
   selectedCcsClient.value = null
   selectedCcsModel.value = ''
+  selectedCcsCodexTransport.value = 'http'
   ccsModelOptions.value = []
   ccsModelsUnavailable.value = false
   showCcsClientSelect.value = true
@@ -2249,7 +2270,8 @@ const executeCcsImport = (
     providerName,
     apiKey: row.key,
     usageScript,
-    model: model.trim() || undefined
+    model: model.trim() || undefined,
+    codexTransport: selectedCcsCodexTransport.value
   })
 
   try {
@@ -2517,23 +2539,23 @@ onUnmounted(() => {
 </style>
 
 <style>
-.select-dropdown-portal.ccs-model-dropdown {
+.select-dropdown-portal.ccs-select-dropdown {
   @apply rounded-2xl border-primary-200 bg-white p-1.5 shadow-2xl shadow-black/10 dark:border-primary-800 dark:bg-dark-950 dark:shadow-black/50;
 }
 
-.select-dropdown-portal.ccs-model-dropdown .select-option {
+.select-dropdown-portal.ccs-select-dropdown .select-option {
   @apply rounded-xl;
 }
 
-.select-dropdown-portal.ccs-model-dropdown .select-option:is(:hover, .select-option-focused) {
+.select-dropdown-portal.ccs-select-dropdown .select-option:is(:hover, .select-option-focused) {
   @apply bg-primary-50 text-primary-800 dark:bg-primary-900 dark:text-primary-100;
 }
 
-.select-dropdown-portal.ccs-model-dropdown .select-option.select-option-selected {
+.select-dropdown-portal.ccs-select-dropdown .select-option.select-option-selected {
   @apply bg-primary-100 text-primary-900 dark:bg-primary-800 dark:text-primary-50;
 }
 
-.select-dropdown-portal.ccs-model-dropdown .select-option-selected svg {
+.select-dropdown-portal.ccs-select-dropdown .select-option-selected svg {
   @apply text-primary-600 dark:text-primary-300;
 }
 </style>

@@ -11,6 +11,8 @@ export type CcSwitchClientType =
   | 'gemini'
   | 'grokbuild'
 
+export type CcSwitchCodexTransport = 'http' | 'websocket'
+
 export interface CcSwitchImportConfig {
   app: string
   endpoint: string
@@ -26,6 +28,7 @@ export interface CcSwitchImportDeeplinkInput {
   apiKey: string
   usageScript: string
   model?: string
+  codexTransport?: CcSwitchCodexTransport
 }
 
 /**
@@ -67,6 +70,10 @@ export function ccSwitchCodexModelCatalogUrl(baseUrl: string): URL {
   url.search = ''
   url.hash = ''
   return url
+}
+
+export function canUseCcSwitchCodexWebSocket(platform: GroupPlatform | null | undefined): boolean {
+  return platform === 'openai'
 }
 
 export function resolveCcSwitchImportConfig(
@@ -159,6 +166,7 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
   if (config.app === 'codex') {
     // This endpoint always returns a Codex manifest, including on initial discovery.
     const catalogUrl = ccSwitchCodexModelCatalogUrl(config.endpoint).toString()
+    const supportsWebSockets = input.codexTransport === 'websocket' && canUseCcSwitchCodexWebSocket(input.platform)
     const codexConfig = `model_provider = "sub2api"
 ${config.model ? `model = ${JSON.stringify(config.model)}\n` : ''}web_search = "live"
 
@@ -167,6 +175,7 @@ name = ${JSON.stringify(input.providerName)}
 base_url = ${JSON.stringify(config.endpoint)}
 model_catalog_url = ${JSON.stringify(catalogUrl)}
 wire_api = "responses"
+supports_websockets = ${supportsWebSockets}
 ${buildCodexApiKeyAuthConfig(input.apiKey)}
 `
     const payload = JSON.stringify({ config: codexConfig })

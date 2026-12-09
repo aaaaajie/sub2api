@@ -124,3 +124,63 @@ func TestSubscriptionConcurrencySharesHTTPAndWebSocketSlots(t *testing.T) {
 	require.Equal(t, http.StatusOK, perform(http.MethodPost, "/chat/completions", "second", false).Code)
 	require.Equal(t, http.StatusForbidden, perform(http.MethodPost, "/chat/completions", "second", true).Code)
 }
+
+func TestOpenAIWSUserSlotWaitDoesNotReserveSubscriptionCapacity(t *testing.T) {
+	db := miniredis.RunT(t)
+	redisClient := redis.NewClient(&redis.Options{Addr: db.Addr()})
+	t.Cleanup(func() { _ = redisClient.Close() })
+
+	slots := service.NewConcurrencyService(repository.NewConcurrencyCache(redisClient, 15, 0))
+	handler := &OpenAIGatewayHandler{concurrencyHelper: NewConcurrencyHelper(slots, SSEPingFormatNone, 0)}
+	subject := middleware.AuthSubject{UserID: 10, Concurrency: 1}
+	group := &service.Group{ID: 20, SubscriptionType: service.SubscriptionTypeSubscription, SubscriptionConcurrency: 1}
+	key := &service.APIKey{ID: 1, UserID: subject.UserID, GroupID: &group.ID, Group: group}
+	subscription := &service.UserSubscription{
+		UserID: subject.UserID, GroupID: group.ID, Status: service.SubscriptionStatusActive, ExpiresAt: time.Now().Add(time.Hour),
+	}
+
+	deadline, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	ctx, cancel := context.WithCancelCause(deadline)
+	defer cancel(nil)
+
+	activeUserSlot, err := slots.AcquireUserSlot(ctx, subject.UserID, subject.Concurrency)
+	require.NoError(t, err)
+	require.True(t, activeUserSlot.Acquired)
+	releaseUser := wrapReleaseOnDone(ctx, activeUserSlot.ReleaseFunc)
+	defer releaseUser()
+
+	turnErr := make(chan error, 1)
+	go func() {
+		release, _, err := handler.acquireOpenAIWSUserSlot(ctx, subject, key, subscription, cancel)
+		if release != nil {
+			release()
+		}
+		turnErr <- err
+	}()
+
+	user := service.UserWithConcurrency{ID: subject.UserID, MaxConcurrency: subject.Concurrency}
+	require.Eventually(t, func() bool {
+		load, err := slots.GetUsersLoadBatch(ctx, []service.UserWithConcurrency{user})
+		return err == nil && load[user.ID] != nil && load[user.ID].WaitingCount == 1
+	}, time.Second, 10*time.Millisecond, "the WebSocket turn must wait for normal user concurrency")
+
+	activeSubscriptionSlot, err := slots.AcquireSubscriptionSlot(ctx, subject.UserID, group.ID, 1)
+	require.NoError(t, err)
+	require.True(t, activeSubscriptionSlot.Acquired, "the waiting turn must leave subscription capacity available")
+	defer activeSubscriptionSlot.ReleaseFunc()
+
+	releaseUser()
+	select {
+	case err := <-turnErr:
+		require.ErrorIs(t, err, errSubscriptionConcurrency)
+	case <-ctx.Done():
+		t.Fatal("queued turn did not check subscription concurrency")
+	}
+
+	load, err := slots.GetUsersLoadBatch(ctx, []service.UserWithConcurrency{user})
+	require.NoError(t, err)
+	require.NotNil(t, load[user.ID])
+	require.Zero(t, load[user.ID].WaitingCount)
+	require.Zero(t, load[user.ID].CurrentConcurrency, "subscription denial must release the ordinary user slot")
+}

@@ -68,10 +68,28 @@ describe('ccswitchImport utils', () => {
     expect(payload.config).toContain('model = "deepseek-chat"')
     expect(payload.config.split('[model_providers.')[0]).toContain('web_search = "live"')
     expect(payload.config).toContain('requires_openai_auth = false')
+    expect(payload.config).toContain('supports_websockets = false')
     expect(payload.config).toContain('experimental_bearer_token = "sk-test"')
     expect(payload.config).toContain('"x-openai-actor-authorization" = "local-image-extension"')
     // Global feature choices are preserved by CC Switch, not imported per provider.
     expect(payload.config).not.toContain('[features]')
+  })
+
+  it.each([
+    ['openai', true],
+    ['deepseek', false],
+    ['composite', false]
+  ] as const)('handles a WebSocket request for a %s group', (platform, supported) => {
+    const params = paramsFromDeeplink(buildCcSwitchImportDeeplink({
+      ...baseInput,
+      platform,
+      clientType: 'codex',
+      codexTransport: 'websocket'
+    }))
+    const { config } = JSON.parse(atob(params.get('config') || '')) as { config: string }
+    const [, provider] = config.split('[model_providers.sub2api]\n')
+
+    expect(provider).toContain(`\nsupports_websockets = ${supported}\n`)
   })
 
   it('encodes embedded Codex configuration as UTF-8 and escapes TOML strings', () => {
