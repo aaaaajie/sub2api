@@ -335,6 +335,9 @@ export default {
       title: 'Select Client',
       description: 'Choose the client to import. Models are loaded from this API key.',
       codex: 'Codex',
+      transport: 'Codex transport',
+      codexHttp: 'HTTP streaming (default)',
+      codexWebSocket: 'WebSocket',
       claudeCode: 'Claude Code',
       claudeDesktop: 'Claude Desktop',
       deepSeekHarness: 'DeepSeek Harness',
@@ -579,7 +582,8 @@ export default {
       zhipu: 'Zhipu GLM',
       deepseek: 'DeepSeek',
       minimax: 'MiniMax',
-      opencode_go: 'OpenCode'
+      opencode_go: 'OpenCode',
+      ollama_cloud: 'Ollama Cloud'
     },
     // Check modes (how a monitor performs its checks)
     checkMode: {

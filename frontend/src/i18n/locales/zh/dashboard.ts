@@ -340,6 +340,9 @@ export default {
       title: '选择客户端',
       description: '选择要导入的客户端。模型列表来自此 API Key 可用的模型。',
       codex: 'Codex',
+      transport: 'Codex 传输方式',
+      codexHttp: 'HTTP 流式（默认）',
+      codexWebSocket: 'WebSocket',
       claudeCode: 'Claude Code',
       claudeDesktop: 'Claude Desktop',
       deepSeekHarness: 'DeepSeek Harness',
@@ -584,7 +587,8 @@ export default {
       zhipu: '智谱 GLM',
       deepseek: 'DeepSeek',
       minimax: 'MiniMax',
-      opencode_go: 'OpenCode'
+      opencode_go: 'OpenCode',
+      ollama_cloud: 'Ollama Cloud'
     },
     // 检查模式（监控条目的工作方式）
     checkMode: {

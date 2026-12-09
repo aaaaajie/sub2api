@@ -44,31 +44,3 @@ func (h *ConcurrencyHelper) holdSubscriptionRequestSlot(c *gin.Context) (func(),
 	c.Request = c.Request.WithContext(slot.Context)
 	return slot.ReleaseFunc, nil
 }
-
-func (h *ConcurrencyHelper) tryAcquireSubscriptionTurnSlot(
-	ctx context.Context, cancelConnection context.CancelCauseFunc, key *service.APIKey, sub *service.UserSubscription,
-	userID int64, userConcurrency int,
-) (func(), bool, error) {
-	subscriptionSlot, err := h.acquireSubscriptionRequestSlot(ctx, key, sub)
-	if err != nil {
-		return nil, false, err
-	}
-	userRelease, acquired, err := h.TryAcquireUserSlotForAPIKey(ctx, userID, userConcurrency, key.ID)
-	if subscriptionSlot == nil {
-		return userRelease, acquired, err
-	}
-	if err != nil || !acquired {
-		subscriptionSlot.ReleaseFunc()
-		return nil, acquired, err
-	}
-	stop := context.AfterFunc(subscriptionSlot.Context, func() {
-		if errors.Is(context.Cause(subscriptionSlot.Context), service.ErrSubscriptionSlotLost) {
-			cancelConnection(service.ErrSubscriptionSlotLost)
-		}
-	})
-	return func() {
-		stop()
-		subscriptionSlot.ReleaseFunc()
-		userRelease()
-	}, true, nil
-}
