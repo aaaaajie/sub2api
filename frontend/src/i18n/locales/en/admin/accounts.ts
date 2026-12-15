@@ -1,5 +1,12 @@
 export default {
     accounts: {
+      syncAllModels: 'Sync all models',
+      syncAllHint: 'Sync context and capabilities for all accounts. Runs every 6 hours.',
+      syncAllProgress: 'Syncing {done}/{total}',
+      syncAllResult: 'Model sync finished. {total} accounts, {success} successful, {partial} partial, {failed} failed',
+      syncAllError: 'Could not check or run model sync',
+      syncPartialIds: 'Partial account IDs',
+      syncFailedIds: 'Failed account IDs',
       title: 'Account Management',
       description: 'Manage AI platform accounts and credentials',
       createAccount: 'Create Account',

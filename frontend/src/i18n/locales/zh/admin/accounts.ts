@@ -1,5 +1,12 @@
 export default {
     accounts: {
+      syncAllModels: '一键同步模型',
+      syncAllHint: '同步全部账号的上下文和模型能力，每 6 小时自动运行',
+      syncAllProgress: '同步中 {done}/{total}',
+      syncAllResult: '模型同步完成，共 {total} 个账号，成功 {success}，部分同步 {partial}，失败 {failed}',
+      syncAllError: '模型同步任务异常，请检查任务状态',
+      syncPartialIds: '部分同步的账号 ID',
+      syncFailedIds: '失败的账号 ID',
       title: '账号管理',
       description: '管理 AI 平台账号和 Cookie',
       createAccount: '添加账号',

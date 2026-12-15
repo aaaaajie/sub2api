@@ -3421,3 +3421,11 @@ func sanitizeExtraBaseRPM(extra map[string]any) {
 	}
 	extra["base_rpm"] = v
 }
+
+func (h *AccountHandler) SyncAllModels(c *gin.Context) {
+	if h.accountTestService == nil {
+		response.InternalError(c, "Model sync service unavailable")
+		return
+	}
+	response.Success(c, h.accountTestService.ModelSyncStatus(c.Request.Method == http.MethodPost))
+}
