@@ -8,6 +8,14 @@ import (
 
 const DefaultUpstreamDrainTimeout = 180 * time.Second
 
+type upstreamLeaseKey struct{}
+
+// WithUpstreamLease binds detached transport attempts to a server-side lease.
+// Losing the lease must cancel work even if the original client already left.
+func WithUpstreamLease(ctx, lease context.Context) context.Context {
+	return context.WithValue(ctx, upstreamLeaseKey{}, lease)
+}
+
 type upstreamDrainKey struct{}
 type upstreamDrainPolicy struct {
 	client  context.Context
@@ -41,6 +49,18 @@ func NewUpstreamAttemptContext(parent context.Context, defaultTimeout time.Durat
 	policy, ok := parent.Value(upstreamDrainKey{}).(upstreamDrainPolicy)
 	if !ok || policy.client.Done() == nil {
 		return ctx, cancel
+	}
+	if lease, ok := parent.Value(upstreamLeaseKey{}).(context.Context); ok {
+		if lease.Err() != nil {
+			cancel()
+			return ctx, cancel
+		}
+		cancelAttempt := cancel
+		stopLease := context.AfterFunc(lease, cancelAttempt)
+		cancel = func() {
+			stopLease()
+			cancelAttempt()
+		}
 	}
 	timeout := policy.timeout
 	if timeout <= 0 {

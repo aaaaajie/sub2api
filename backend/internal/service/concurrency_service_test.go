@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -123,6 +124,35 @@ func TestSubscriptionSlotStopsForwardingBeforeUnconfirmedLeaseExpires(t *testing
 		require.ErrorIs(t, context.Cause(result.Context), ErrSubscriptionSlotLost)
 		result.ReleaseFunc()
 		result.ReleaseFunc()
+		require.Equal(t, int64(1), cache.releases.Load())
+	})
+}
+
+func TestSubscriptionSlotLossStopsDetachedAttempt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cache := &unconfirmedSubscriptionSlotCache{}
+		client, disconnect := context.WithCancel(context.Background())
+		defer disconnect()
+		ctx, drain := WithNonStreamDisconnectDrain(client, 30*time.Minute)
+		defer drain.Stop()
+		slot, err := NewConcurrencyService(cache).AcquireSubscriptionSlot(ctx, 10, 20, 1)
+		require.NoError(t, err)
+		defer slot.ReleaseFunc()
+		upstream, stop := detachStreamUpstreamContext(slot.Context, false)
+		defer stop()
+		attempt, release := httputil.NewUpstreamAttemptContext(upstream, time.Minute)
+		defer release()
+		synctest.Wait()
+
+		disconnect()
+		time.Sleep(subscriptionSlotRefreshInterval)
+		synctest.Wait()
+		require.NoError(t, attempt.Err())
+		require.Zero(t, cache.releases.Load())
+		time.Sleep(subscriptionSlotRefreshInterval)
+		synctest.Wait()
+		require.ErrorIs(t, attempt.Err(), context.Canceled, "lease loss must stop the attempt before its drain timeout")
+		slot.ReleaseFunc()
 		require.Equal(t, int64(1), cache.releases.Load())
 	})
 }

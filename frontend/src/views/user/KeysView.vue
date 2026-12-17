@@ -1446,7 +1446,7 @@ let ccsModelsRequest = 0
 let ccsModelsController: AbortController | undefined
 const canLoadCcsModels = computed(() => {
   const platform = pendingCcsRow.value?.group?.platform
-  return platform !== 'antigravity' && platform !== 'gemini'
+  return selectedCcsClient.value !== 'gemini' && platform !== 'antigravity' && platform !== 'gemini'
 })
 const requiresCcsModel = computed(() =>
   selectedCcsClient.value === 'codex' ||
@@ -1500,7 +1500,8 @@ const ccsClientOptions = computed<CcsClientOption[]>(() => {
     return [
       option('codex', 'keys.ccsClientSelect.codex', 'openai'),
       ...claudeOptions,
-      option('dsh', 'keys.ccsClientSelect.deepSeekHarness', 'deepseek')
+      option('dsh', 'keys.ccsClientSelect.deepSeekHarness', 'deepseek'),
+      ...(platform === 'composite' ? [option('gemini', 'keys.ccsClientSelect.geminiCli', 'gemini')] : [])
     ]
   }
 
@@ -2204,17 +2205,21 @@ const resetRateLimitUsage = async () => {
   }
 }
 
-const importToCcswitch = (row: ApiKey) => {
+const resetCcsModels = () => {
   ++ccsModelsRequest
   ccsModelsController?.abort()
   ccsModelsError.value = ''
   ccsModelsLoading.value = false
-  pendingCcsRow.value = row
-  selectedCcsClient.value = null
   selectedCcsModel.value = ''
-  selectedCcsCodexTransport.value = 'http'
   ccsModelOptions.value = []
   ccsModelsUnavailable.value = false
+}
+
+const importToCcswitch = (row: ApiKey) => {
+  resetCcsModels()
+  pendingCcsRow.value = row
+  selectedCcsClient.value = null
+  selectedCcsCodexTransport.value = 'http'
   showCcsClientSelect.value = true
 }
 
@@ -2296,6 +2301,8 @@ const handleCcsClientSelect = (clientType: CcSwitchClientType) => {
   selectedCcsClient.value = clientType
   if (canLoadCcsModels.value) {
     void loadCcsModels(pendingCcsRow.value, clientType)
+  } else {
+    resetCcsModels()
   }
 }
 
@@ -2314,16 +2321,10 @@ const confirmCcsClientSelect = () => {
 }
 
 const closeCcsClientSelect = () => {
-  ++ccsModelsRequest
-  ccsModelsController?.abort()
-  ccsModelsError.value = ''
+  resetCcsModels()
   showCcsClientSelect.value = false
   pendingCcsRow.value = null
   selectedCcsClient.value = null
-  selectedCcsModel.value = ''
-  ccsModelOptions.value = []
-  ccsModelsLoading.value = false
-  ccsModelsUnavailable.value = false
 }
 
 function formatResetTime(resetAt: string | null): string {
