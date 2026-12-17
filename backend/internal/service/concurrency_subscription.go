@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"go.uber.org/zap"
 )
@@ -68,7 +69,23 @@ func (s *ConcurrencyService) AcquireSubscriptionSlot(ctx context.Context, userID
 		return nil, err
 	}
 
-	leaseCtx, cancel := context.WithCancelCause(ctx)
+	// Admission and queue waits still follow the client. Only an active drain
+	// keeps renewing the lease after disconnect, until the handler releases it.
+	lifetime := ctx
+	drain := NonStreamDisconnectDrainFromContext(ctx)
+	if drain != nil {
+		lifetime = drain.SlotContext
+	}
+	leaseCtx, cancelLease := context.WithCancelCause(lifetime)
+	requestCtx, cancel := leaseCtx, cancelLease
+	if drain != nil {
+		clientCtx, cancelClient := context.WithCancelCause(ctx)
+		requestCtx = httputil.WithUpstreamLease(clientCtx, leaseCtx)
+		cancel = func(cause error) {
+			cancelLease(cause)
+			cancelClient(cause)
+		}
+	}
 	refreshDone := make(chan struct{})
 	go func() {
 		defer close(refreshDone)
@@ -82,10 +99,10 @@ func (s *ConcurrencyService) AcquireSubscriptionSlot(ctx context.Context, userID
 			release()
 		})
 	}
-	stopOnCancel := context.AfterFunc(ctx, releaseSlot)
+	stopOnCancel := context.AfterFunc(lifetime, releaseSlot)
 	return &AcquireResult{
 		Acquired: true,
-		Context:  leaseCtx,
+		Context:  requestCtx,
 		ReleaseFunc: func() {
 			stopOnCancel()
 			releaseSlot()

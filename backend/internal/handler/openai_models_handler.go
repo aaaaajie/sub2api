@@ -19,12 +19,8 @@ func (h *GatewayHandler) pinnedOpenAIModels(c *gin.Context, group *service.Group
 		writeOpenAIModelsError(c, http.StatusInternalServerError, "api_error", "OpenAI model discovery is not configured")
 		return
 	}
-	etag := c.GetHeader("If-None-Match")
-	if c.Param("model") != "" {
-		etag = "" // A collection ETag cannot validate a single-model representation.
-	}
 	response, account, err := h.openAIGatewayService.FetchPinnedOpenAIModelsList(
-		c.Request.Context(), group, h.maxAccountSwitches, etag,
+		c.Request.Context(), group, h.maxAccountSwitches, "",
 	)
 	if c.Request.Context().Err() != nil {
 		return
@@ -38,43 +34,78 @@ func (h *GatewayHandler) pinnedOpenAIModels(c *gin.Context, group *service.Group
 		return
 	}
 	setOpsSelectedAccount(c, account.ID, account.Platform)
-	writeOpenAIModelsResponse(c, response)
+	writeCatalog(c, response, "data", "id", nil, nil)
 }
 
 func writeOpenAIModelsError(c *gin.Context, status int, errorType, message string) {
 	c.JSON(status, gin.H{"error": gin.H{"type": errorType, "message": message}})
 }
 
-func writeOpenAIModelsResponse(c *gin.Context, manifest *service.OpenAIModelsResponse) {
-	if c.Param("model") != "" {
-		writeRetrievedModel(c, manifest.Body)
+// Apply public IDs after alias selection. Keep upstream metadata and shared caches intact.
+func publicModelNames(body []byte, list, key string) ([]byte, error) {
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		return nil, err
+	}
+	var entries []map[string]json.RawMessage
+	if err := json.Unmarshal(envelope[list], &entries); err != nil {
+		return nil, err
+	}
+	changed := false
+	for _, entry := range entries {
+		var id string
+		if err := json.Unmarshal(entry[key], &id); err != nil || id == "" {
+			return nil, fmt.Errorf("invalid model %s", key)
+		}
+		if string(entry["display_name"]) != string(entry[key]) {
+			entry["display_name"] = entry[key]
+			changed = true
+		}
+	}
+	if !changed {
+		return body, nil
+	}
+	encoded, err := json.Marshal(entries)
+	if err != nil {
+		return nil, err
+	}
+	envelope[list] = encoded
+	return json.Marshal(envelope)
+}
+
+func writeCatalog(c *gin.Context, manifest *service.OpenAIModelsResponse, list, key string, gateway *service.OpenAIGatewayService, group *service.Group) {
+	body, err := publicModelNames(manifest.Body, list, key)
+	if err != nil {
+		writeOpenAIModelsError(c, http.StatusBadGateway, "upstream_error", "Invalid model catalogue")
 		return
 	}
-	if manifest.ETag != "" {
-		c.Header("ETag", manifest.ETag)
+	if c.Param("model") != "" {
+		writeRetrievedModel(c, body)
+		return
 	}
-	if manifest.NotModified {
+	etag := service.CodexModelsManifestETag(body)
+	if gateway != nil && group != nil {
+		served := *manifest
+		served.Body = body
+		served.ETag = etag
+		gateway.RecordCodexModelsManifestETag(group.ID, &served)
+	}
+	c.Header("ETag", etag)
+	if service.CodexModelsManifestETagMatches(c.GetHeader("If-None-Match"), etag) {
 		c.Status(http.StatusNotModified)
 		c.Writer.WriteHeaderNow()
 		return
 	}
-	c.Data(http.StatusOK, "application/json", manifest.Body)
+	c.Data(http.StatusOK, "application/json", body)
 }
 
-// Both discovery endpoints consume the same final catalogue, after group/platform
-// selection and allowlist filtering. Preserve every field on the selected entry.
 func writeModelsListResponse(c *gin.Context, models any) {
-	response := gin.H{"object": "list", "data": models}
-	if c.Param("model") == "" {
-		c.JSON(http.StatusOK, response)
-		return
-	}
-	body, err := json.Marshal(response)
+	body, err := json.Marshal(gin.H{"object": "list", "data": models})
 	if err != nil {
 		writeOpenAIModelsError(c, http.StatusInternalServerError, "api_error", "Failed to encode model catalogue")
 		return
 	}
-	writeRetrievedModel(c, body)
+	writeCatalog(c, &service.OpenAIModelsResponse{Body: body}, "data", "id", nil, nil)
 }
 
 func writeRetrievedModel(c *gin.Context, body []byte) {

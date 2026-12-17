@@ -125,6 +125,41 @@ func TestSubscriptionConcurrencySharesHTTPAndWebSocketSlots(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, perform(http.MethodPost, "/chat/completions", "second", true).Code)
 }
 
+func TestSubscriptionSlotHeldDuringNonStreamDrain(t *testing.T) {
+	db := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: db.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	helper := NewConcurrencyHelper(service.NewConcurrencyService(repository.NewConcurrencyCache(client, 15, 0)), SSEPingFormatNone, 0)
+	group := &service.Group{ID: 20, SubscriptionType: service.SubscriptionTypeSubscription, SubscriptionConcurrency: 1}
+	sub := &service.UserSubscription{UserID: 10, GroupID: group.ID, Status: service.SubscriptionStatusActive, ExpiresAt: time.Now().Add(time.Hour)}
+	acquire := func(c *gin.Context, keyID int64) (func(), error) {
+		c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{ID: keyID, UserID: sub.UserID, Group: group})
+		c.Set(string(middleware.ContextKeySubscription), sub)
+		return helper.AcquireUserSlotWithWait(c, sub.UserID, 5, false, new(bool))
+	}
+
+	first, disconnect := newDrainTestContext(t)
+	defer disconnect()
+	slotCtx, tracker, cleanup := newDrainTestHandler(1800).prepareNonStreamDisconnectDrain(first, nil, false)
+	defer cleanup()
+	release, err := acquire(first, 1)
+	require.NoError(t, err)
+	release = wrapReleaseOnDone(slotCtx, release)
+	defer release()
+	disconnect()
+	waitDisconnected(t, tracker)
+	require.ErrorIs(t, first.Request.Context().Err(), context.Canceled)
+
+	second, cancel := newDrainTestContext(t)
+	defer cancel()
+	_, err = acquire(second, 2)
+	require.ErrorIs(t, err, errSubscriptionConcurrency)
+	release()
+	releaseSecond, err := acquire(second, 2)
+	require.NoError(t, err)
+	releaseSecond()
+}
+
 func TestOpenAIWSUserSlotWaitDoesNotReserveSubscriptionCapacity(t *testing.T) {
 	db := miniredis.RunT(t)
 	redisClient := redis.NewClient(&redis.Options{Addr: db.Addr()})

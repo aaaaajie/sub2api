@@ -639,6 +639,23 @@ export interface UpstreamModelMetadata {
  * @param id - Account ID
  * @returns List of model IDs returned by the upstream
  */
+export interface ModelSyncStatus {
+  running: boolean
+  total: number
+  success: number
+  partial: number[]
+  failed: number[]
+  list_failed: boolean
+}
+
+export async function syncAllModels(start = false): Promise<ModelSyncStatus> {
+  const { data } = await apiClient.request<ModelSyncStatus>({
+    url: '/admin/accounts/models/sync-all',
+    method: start ? 'post' : 'get'
+  })
+  return data
+}
+
 export async function syncUpstreamModels(id: number): Promise<SyncUpstreamModelsResult> {
   const { data } = await apiClient.post<SyncUpstreamModelsResult>(`/admin/accounts/${id}/models/sync-upstream`)
   return data
@@ -1180,6 +1197,7 @@ export const accountsAPI = {
   resetTempUnschedulable,
   setSchedulable,
   getAvailableModels,
+  syncAllModels,
   syncUpstreamModels,
   syncUpstreamModelsPreview,
   generateAuthUrl,

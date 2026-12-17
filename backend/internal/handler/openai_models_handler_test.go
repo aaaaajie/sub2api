@@ -215,3 +215,27 @@ func TestPinnedModelsMappingFollowsUpstreamDiscoveryForBothRepresentations(t *te
 		})
 	}
 }
+
+func TestModelCatalogPublicNames(t *testing.T) {
+	for _, tc := range []struct{ list, key, body, want string }{
+		{"models", "slug", `{"models":[{"slug":"deepseek-v4.1-flash","display_name":"Flash 1214","context_window":1000000,"supported_reasoning_levels":["low","high"]}]}`, `{"models":[{"slug":"deepseek-v4.1-flash","display_name":"deepseek-v4.1-flash","context_window":1000000,"supported_reasoning_levels":["low","high"]}]}`},
+		{"data", "id", `{"object":"list","data":[{"id":"public-alias","owned_by":"openai"}]}`, `{"object":"list","data":[{"id":"public-alias","owned_by":"openai","display_name":"public-alias"}]}`},
+	} {
+		t.Run(tc.list, func(t *testing.T) {
+			m := &service.OpenAIModelsResponse{Body: []byte(tc.body), ETag: service.CodexModelsManifestETag([]byte(tc.body))}
+			get := func(tag string) *httptest.ResponseRecorder {
+				w := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(w)
+				c.Request = httptest.NewRequest("GET", "/models", nil)
+				c.Request.Header.Set("If-None-Match", tag)
+				writeCatalog(c, m, tc.list, tc.key, nil, nil)
+				return w
+			}
+			first := get(m.ETag)
+			require.Equal(t, 200, first.Code)
+			require.JSONEq(t, tc.want, first.Body.String())
+			require.Equal(t, tc.body, string(m.Body))
+			require.Equal(t, 304, get(first.Header().Get("ETag")).Code)
+		})
+	}
+}
