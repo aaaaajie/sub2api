@@ -87,6 +87,27 @@ describe('PlazaModelPricingTable', () => {
     wrapper.unmount()
   })
 
+  it.each([false, true])('shows OpenAI cache durations once for paid and official prices (tiers=%s)', (tiers) => {
+    const model = tokenModel({ name: 'gpt-6.3-astra', platform: 'openai' })
+    const rates = { cache_write_price: 10e-6, cache_write_1h_price: 10e-6, cache_write_12h_price: 20e-6 }
+    const intervals = tiers ? [{ ...rates, min_tokens: 0, max_tokens: null, input_price: 1e-6, output_price: 5e-6, cache_read_price: 4e-7, per_request_price: null }] : []
+    Object.assign(model.pricing!, rates, { intervals })
+    Object.assign(model.official_pricing!, rates, { intervals })
+    const cells = mountTable([model], 0.2).findAll('tbody td')
+    expect(cells[3].text()).toContain('(30m $2.00) (12h $4.00)')
+    expect(cells[6].text()).toContain('(30m $10.00) (12h $20.00)')
+    expect(cells[3].text()).not.toContain('(1h')
+    expect(cells[6].text()).not.toContain('(1h')
+  })
+
+  it('groups identical write prices and keeps the read price separate', () => {
+    const model = tokenModel()
+    model.pricing!.cache_write_1h_price = model.pricing!.cache_write_price
+    const cell = mountTable([model], 1).findAll('tbody td')[3]
+    expect(cell.text()).toContain('(5m/1h $3.75)')
+    expect(cell.text()).toContain('$0.30')
+  })
+
   it.each([false, true])('shows independent 12h prices without a 1h label (intervals=%s)', (intervals) => {
     const model = tokenModel({ name: 'gpt-6-luna', platform: 'openai' })
     model.pricing!.cache_write_price = null
@@ -325,9 +346,7 @@ describe('PlazaModelPricingTable', () => {
     model.pricing!.cache_write_1h_price = 7e-6
 
     const wrapper = mountTable([model], 1)
-    expect(wrapper.text()).toContain('$3.75')
-    expect(wrapper.text()).toContain('$7.00')
-    expect(wrapper.text()).toContain('(1h')
+    expect(wrapper.text()).toContain('(5m $3.75) (1h $7.00)')
   })
 
   it('per_request 模型按单次价 × 倍率展示,官方价列显示 -', () => {
