@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -26,15 +27,25 @@ const (
 
 type openCodeScope [32]byte
 
-func (s *OpenAIGatewayService) openCodeDeltaScope(c *gin.Context, a *Account, model string, body []byte) (openCodeScope, bool) {
+// Lossless image optimization also applies to HTTP. Only the explicit
+// account/key pair may open a socket or submit incremental history.
+func (s *OpenAIGatewayService) openCodeDeltaPilot(a *Account, key *APIKey) bool {
+	return s.cfg != nil && a != nil && key != nil && a.ID > 0 && key.ID > 0 &&
+		a.ID == s.cfg.Gateway.OpenCodeDeltaAccountID && key.ID == s.cfg.Gateway.OpenCodeDeltaAPIKeyID
+}
+
+func (s *OpenAIGatewayService) openCodeRequestScope(c *gin.Context, a *Account, model string, body []byte) (openCodeScope, bool) {
 	var none openCodeScope
 	if s.cfg == nil || c == nil || a == nil || !a.IsOpenCodeGoPlan() || a.Type != AccountTypeAPIKey ||
-		a.ID <= 0 || a.ID != s.cfg.Gateway.OpenCodeDeltaAccountID || model != "deepseek-v4.1-flash" ||
+		a.ID <= 0 || model != "deepseek-v4.1-flash" ||
 		isOpenAIResponsesCompactPath(c) || a.ProxyID != nil || len(a.GetHeaderOverrides()) != 0 {
 		return none, false
 	}
 	key := getAPIKeyFromContext(c)
-	if key == nil || key.UserID <= 0 || key.ID <= 0 || key.ID != s.cfg.Gateway.OpenCodeDeltaAPIKeyID {
+	if key == nil || key.UserID <= 0 || key.ID <= 0 {
+		return none, false
+	}
+	if !s.openCodeDeltaPilot(a, key) && !bytes.Contains(body, []byte(openCodePNGPrefix)) {
 		return none, false
 	}
 	base := strings.TrimRight(a.GetOpenAIBaseURL(), "/")

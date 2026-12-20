@@ -88,8 +88,7 @@ func (s *httpUpstreamService) gzipUpstreamRequestBody(req *http.Request) *http.R
 	var buf bytes.Buffer
 	level := gzip.BestSpeed
 	// Fast deflate may store high-entropy base64 blocks verbatim.
-	inlineImage := service.HasUpstreamInlineImage(req.Context())
-	if inlineImage {
+	if service.HasUpstreamInlineImage(req.Context()) {
 		level = gzip.HuffmanOnly
 	}
 	zw, err := gzip.NewWriterLevel(&buf, level)
@@ -107,15 +106,6 @@ func (s *httpUpstreamService) gzipUpstreamRequestBody(req *http.Request) *http.R
 	}
 	if int64(buf.Len()) >= rawBytes*9/10 {
 		return req // not worth the CPU: forward the original JSON
-	}
-
-	// OpenCode intermittently truncates highly compressible inline images
-	// while inflating JSON. Decide before transport so inference is sent once.
-	// 2:1 is a conservative local guard, not a documented provider limit.
-	if inlineImage && strings.EqualFold(req.URL.Hostname(), "opencode.ai") && int64(buf.Len())*2 <= rawBytes {
-		slog.Info("opencode_image_gzip_skipped", "raw_bytes", rawBytes,
-			"candidate_bytes", buf.Len(), "compression_ms", time.Since(started).Milliseconds())
-		return req
 	}
 
 	out := req.Clone(req.Context())

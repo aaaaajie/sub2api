@@ -64,7 +64,7 @@ func TestOpenCodeDeltaIsolation(t *testing.T) {
 	defer svc.openCodeDelta.close()
 	body := deltaRequest(deltaUser)
 	c := deltaContext(body)
-	scope := func() (openCodeScope, bool) { return svc.openCodeDeltaScope(c, a, "deepseek-v4.1-flash", body) }
+	scope := func() (openCodeScope, bool) { return svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", body) }
 	k, ok := scope()
 	require.True(t, ok)
 	slot := svc.openCodeDelta.take(k)
@@ -185,18 +185,55 @@ func TestOpenCodeDeltaOffByDefault(t *testing.T) {
 	body := deltaRequest(deltaUser)
 	c := deltaContext(body)
 	svc.cfg.Gateway.OpenCodeDeltaAccountID = 0
-	_, ok := svc.openCodeDeltaScope(c, a, "deepseek-v4.1-flash", body)
+	_, ok := svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", body)
 	require.False(t, ok)
 	svc.cfg.Gateway.OpenCodeDeltaAccountID = a.ID
 	svc.cfg.Gateway.OpenCodeDeltaAPIKeyID = 0
-	_, ok = svc.openCodeDeltaScope(c, a, "deepseek-v4.1-flash", body)
+	_, ok = svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", body)
 	require.False(t, ok)
 	svc.cfg.Gateway.OpenCodeDeltaAPIKeyID = 41
-	_, ok = svc.openCodeDeltaScope(c, a, "other", body)
+	_, ok = svc.openCodeRequestScope(c, a, "other", body)
 	require.False(t, ok)
-	_, ok = svc.openCodeDeltaScope(c, a, "deepseek-v4.1-flash", []byte(`{"previous_response_id":"r","input":[]}`))
+	_, ok = svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", []byte(`{"previous_response_id":"r","input":[]}`))
 	require.False(t, ok)
 	a.Credentials["base_url"] = "https://other.example/v1"
-	_, ok = svc.openCodeDeltaScope(c, a, "deepseek-v4.1-flash", body)
+	_, ok = svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", body)
+	require.False(t, ok)
+}
+
+func TestOpenCodeDeltaHTTPToolImage(t *testing.T) {
+	svc, a := deltaFixture()
+	defer svc.openCodeDelta.close()
+	a.ID++ // Same model and credential type, outside the WS pilot.
+	svc.cfg.Security = rawChatCompletionsTestConfig().Security
+	var raw bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.NoCompression}
+	require.NoError(t, enc.Encode(&raw, image.NewRGBA(image.Rect(0, 0, 480, 300))))
+	u := openCodePNGPrefix + base64.StdEncoding.EncodeToString(raw.Bytes())
+	body := deltaRequest(deltaUser + `,{"type":"function_call","name":"view_image","call_id":"call_1","arguments":"{}"},{"type":"function_call_output","call_id":"call_1","output":[{"type":"input_image","image_url":"` + u + `"}]}`)
+	c := deltaContext(body)
+	upstream := newOKChatCompletionsUpstream("http_image", "data: "+deepSeekChatFallbackOKBody+"\n\ndata: [DONE]\n\n")
+	upstream.resp.Header.Set("Content-Type", "text/event-stream")
+	svc.httpUpstream = upstream
+	dialer := &openAIWSCaptureDialer{conn: &openAIWSCaptureConn{}}
+	svc.openaiWSPassthroughDialer = dialer
+	result, err := svc.Forward(context.Background(), c, a, body)
+	require.NoError(t, err)
+	require.False(t, result.OpenAIWSMode)
+	require.Zero(t, dialer.DialCount())
+	require.Len(t, upstream.requests, 1)
+	require.True(t, json.Valid(upstream.lastBody))
+	require.Less(t, len(upstream.lastBody), 16<<10)
+	require.Contains(t, string(upstream.lastBody), "data:image/webp;base64,")
+	require.Equal(t, "call_1", gjson.GetBytes(upstream.lastBody, "messages.2.tool_call_id").Str)
+
+	scope, ok := svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", body)
+	require.True(t, ok)
+	getAPIKeyFromContext(c).ID++
+	other, ok := svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", body)
+	require.True(t, ok)
+	require.NotEqual(t, scope, other)
+	a.Credentials["base_url"] = "https://other.example/v1"
+	_, ok = svc.openCodeRequestScope(c, a, "deepseek-v4.1-flash", body)
 	require.False(t, ok)
 }

@@ -90,12 +90,13 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 		writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
 	}
-	if scope, ok := s.openCodeDeltaScope(c, account, upstreamModel, body); ok {
+	if scope, ok := s.openCodeRequestScope(c, account, upstreamModel, body); ok {
 		if optimized, changed := s.openCodeDelta.optimizeImages(scope, body); changed {
 			body = optimized
 			responsesReq.Input = json.RawMessage(gjson.GetBytes(body, "input").Raw)
 		}
-		if clientStream && len(body) < openCodeFrameBudget && gjson.GetBytes(body, "input").IsArray() {
+		if clientStream && s.openCodeDeltaPilot(account, getAPIKeyFromContext(c)) &&
+			len(body) < openCodeFrameBudget && gjson.GetBytes(body, "input").IsArray() {
 			result, handled, err := s.forwardOpenCodeDelta(ctx, c, account, scope, body, originalModel, billingModel, upstreamModel, startTime)
 			if handled {
 				return result, err
