@@ -1231,6 +1231,10 @@ type GatewayConfig struct {
 	// ModelsListCacheTTLSeconds: /v1/models 模型列表短缓存 TTL（秒）
 	ModelsListCacheTTLSeconds int `mapstructure:"models_list_cache_ttl_seconds"`
 
+	// Both IDs must match for the OpenCode Go DeepSeek pilot.
+	OpenCodeDeltaAccountID int64 `mapstructure:"opencode_delta_account_id"`
+	OpenCodeDeltaAPIKeyID  int64 `mapstructure:"opencode_delta_api_key_id"`
+
 	// UpstreamGzipRequestHosts: 需要 gzip 压缩上游请求体的主机名白名单（默认空=关闭）。
 	// 仅对可重放的 application/json 请求体生效；用于只接受 gzip 编码的上游（如 opencode.ai）。
 	UpstreamGzipRequestHosts []string `mapstructure:"upstream_gzip_request_hosts"`
@@ -2559,6 +2563,8 @@ func setDefaults() {
 	viper.SetDefault("idempotency.cleanup_batch_size", 500)
 
 	// Gateway
+	viper.SetDefault("gateway.opencode_delta_account_id", int64(0))
+	viper.SetDefault("gateway.opencode_delta_api_key_id", int64(0))
 	viper.SetDefault("gateway.upstream_gzip_request_hosts", []string{})
 	viper.SetDefault("gateway.response_header_timeout", 600) // 600秒(10分钟)等待上游响应头，LLM高负载时可能排队较久
 	viper.SetDefault("gateway.openai_response_header_timeout", 0)
