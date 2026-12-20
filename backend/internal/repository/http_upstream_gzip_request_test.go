@@ -226,3 +226,38 @@ func TestGzipUpstreamRequestInlineImage(t *testing.T) {
 		t.Fatal("image JSON changed")
 	}
 }
+
+func TestGzipUpstreamRequestOpenCodeImageExpansion(t *testing.T) {
+	body := `{"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,` + strings.Repeat("////", 144000) + `"}}]}]}`
+	for _, tc := range []struct {
+		host     string
+		compress bool
+	}{{"opencode.ai", false}, {"OpenCode.AI:443", false}, {"other.example", true}} {
+		t.Run(tc.host, func(t *testing.T) {
+			svc := newGzipTestService("opencode.ai", "other.example")
+			req := newGzipJSONRequest(t, tc.host, body)
+			req = req.WithContext(service.WithUpstreamImageHint(req.Context(), []byte(body)))
+			out := svc.gzipUpstreamRequestBody(req)
+			if tc.compress {
+				if gunzipTestBody(t, out.Body) != body {
+					t.Fatal("unexpected compressed body")
+				}
+				return
+			}
+			if out != req || out.Header.Get("Content-Encoding") != "" || out.ContentLength != int64(len(body)) {
+				t.Fatal("must keep original body and headers")
+			}
+			replay, err := out.GetBody()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range []io.ReadCloser{out.Body, replay} {
+				b, err := io.ReadAll(r)
+				r.Close()
+				if err != nil || string(b) != body {
+					t.Fatal("image request changed on skip")
+				}
+			}
+		})
+	}
+}
