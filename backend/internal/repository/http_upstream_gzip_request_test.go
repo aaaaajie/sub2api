@@ -3,6 +3,7 @@ package repository
 import (
 	"compress/gzip"
 	"crypto/rand"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 func newGzipTestService(hosts ...string) *httpUpstreamService {
@@ -205,5 +207,22 @@ func TestGzipUpstreamRequestRejectionDoesNotReplay(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusUnsupportedMediaType || calls.Load() != 1 {
 		t.Fatalf("status=%d calls=%d", resp.StatusCode, calls.Load())
+	}
+}
+
+func TestGzipUpstreamRequestInlineImage(t *testing.T) {
+	data := make([]byte, 1<<20)
+	if _, err := rand.Read(data); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"url":"data:image/png;base64,` + base64.StdEncoding.EncodeToString(data) + `"}`
+	req := newGzipJSONRequest(t, "opencode.ai", body)
+	req = req.WithContext(service.WithUpstreamImageHint(req.Context(), []byte(body)))
+	out := newGzipTestService("opencode.ai").gzipUpstreamRequestBody(req)
+	if out.ContentLength > req.ContentLength*8/10 {
+		t.Fatalf("expected at least 20%% savings, got %d of %d", out.ContentLength, req.ContentLength)
+	}
+	if gunzipTestBody(t, out.Body) != body {
+		t.Fatal("image JSON changed")
 	}
 }

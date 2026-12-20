@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 const (
@@ -84,7 +86,12 @@ func (s *httpUpstreamService) gzipUpstreamRequestBody(req *http.Request) *http.R
 	defer body.Close()
 
 	var buf bytes.Buffer
-	zw, err := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	level := gzip.BestSpeed
+	// Fast deflate may store high-entropy base64 blocks verbatim.
+	if service.HasUpstreamInlineImage(req.Context()) {
+		level = gzip.HuffmanOnly
+	}
+	zw, err := gzip.NewWriterLevel(&buf, level)
 	if err != nil {
 		return req
 	}
@@ -119,6 +126,7 @@ func (s *httpUpstreamService) gzipUpstreamRequestBody(req *http.Request) *http.R
 	slog.Info("upstream_request_gzip_compressed",
 		"host", req.URL.Host,
 		"raw_bytes", rawBytes,
+		"gzip_level", level,
 		"compression_ms", time.Since(started).Milliseconds(),
 		"wire_bytes", buf.Len(),
 	)

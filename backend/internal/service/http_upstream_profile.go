@@ -1,6 +1,9 @@
 package service
 
-import "context"
+import (
+	"bytes"
+	"context"
+)
 
 // HTTPUpstreamProfile marks HTTP upstream requests that need provider-specific
 // transport policy.
@@ -71,4 +74,18 @@ func WithHTTPUpstreamPublicHostsOnly(ctx context.Context) context.Context {
 
 func HTTPUpstreamPublicHostsOnly(ctx context.Context) bool {
 	return ctx != nil && ctx.Value(httpUpstreamPublicHostsOnlyContextKey{}) == true
+}
+
+type upstreamInlineImageKey struct{}
+
+// WithUpstreamImageHint marks inline image data without retaining the JSON body.
+func WithUpstreamImageHint(ctx context.Context, body []byte) context.Context {
+	if bytes.Contains(body, []byte("data:image/")) && bytes.Contains(body, []byte(";base64,")) {
+		return context.WithValue(ctx, upstreamInlineImageKey{}, true)
+	}
+	return ctx
+}
+
+func HasUpstreamInlineImage(ctx context.Context) bool {
+	return ctx.Value(upstreamInlineImageKey{}) == true
 }
