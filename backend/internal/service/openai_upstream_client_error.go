@@ -22,20 +22,26 @@ const openAIUpstreamClientErrorFallbackMessage = "Upstream rejected the request"
 //   - 401/402/403 是网关运营方的凭据/账单问题，继续包成 502，不向客户端暴露上游账号状态。
 //   - 404/405 既可能是模型不存在，也可能是上游 base_url 配错，同属运营方问题，保持现状。
 //   - 429 已有独立分支映射成 429。
-//   - 413 在更上面就按 request-body-too-large 走 failover 了。
+//   - 413 按错误内容区分上下文超限和网关请求体限制。
 func isOpenAIDeterministicClientError(statusCode int) bool {
 	return statusCode == http.StatusBadRequest
 }
 
-// writeOpenAIUpstreamClientError 以 OpenAI 错误体形状回写确定性客户端错误。
-//
-// 保留上游的 type/code/param：客户端靠 param 定位是哪个字段非法（上游会给出形如
-// input[8].tools[1].tools[2].parameters 的路径），靠 code 判断是否值得重试。归一成
-// {type:"upstream_error", message:"Upstream request failed"} 会把这些信息全部抹掉。
-//
-// upstreamMsg 由调用方传入，调用方已做过 sanitizeUpstreamErrorMessage 与
-// redactAgentIdentitySensitiveBody；这里不重复清洗，也不回落读取原始 body 的
-// message，避免绕开那两道脱敏。
+// Codex retries HTTP 413 even with a context error code. Keep the original
+// upstream status in ops, but report a non-retryable Responses error to Codex.
+func writeResponsesContextLimit413(c *gin.Context, account *Account, status int, message string, body []byte) bool {
+	if status != http.StatusRequestEntityTooLarge || !isOpenAIContextWindowError(message, body) {
+		return false
+	}
+	message = sanitizeOpenAIPassthroughClientErrorText(account, message)
+	if message == "" {
+		message = "The input exceeds the model's context window. Compact the conversation or start a new one."
+	}
+	MarkResponseCommitted(c)
+	writeOpenAIContextLengthExceededError(c, http.StatusBadRequest, message)
+	return true
+}
+
 // writeOpenAIContextLengthExceededError writes the OpenAI Responses shape for a
 // prompt that does not fit the model's context window, so clients can tell it
 // apart from other rejected requests (for example to compact and resend).
@@ -49,6 +55,15 @@ func writeOpenAIContextLengthExceededError(c *gin.Context, statusCode int, messa
 	})
 }
 
+// writeOpenAIUpstreamClientError 以 OpenAI 错误体形状回写确定性客户端错误。
+//
+// 保留上游的 type/code/param：客户端靠 param 定位是哪个字段非法（上游会给出形如
+// input[8].tools[1].tools[2].parameters 的路径），靠 code 判断是否值得重试。归一成
+// {type:"upstream_error", message:"Upstream request failed"} 会把这些信息全部抹掉。
+//
+// upstreamMsg 由调用方传入，调用方已做过 sanitizeUpstreamErrorMessage 与
+// redactAgentIdentitySensitiveBody；这里不重复清洗，也不回落读取原始 body 的
+// message，避免绕开那两道脱敏。
 func writeOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte, upstreamMsg string) {
 	errorPayload := gin.H{"type": openAIUpstreamClientErrorFallbackType}
 	if errType := strings.TrimSpace(gjson.GetBytes(body, "error.type").String()); errType != "" {

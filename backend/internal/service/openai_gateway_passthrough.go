@@ -1170,6 +1170,10 @@ func (s *OpenAIGatewayService) handleErrorResponsePassthrough(
 		return fmt.Errorf("upstream error: %d (passthrough rule matched)", resp.StatusCode)
 	}
 
+	if writeResponsesContextLimit413(c, account, resp.StatusCode, upstreamMsg, body) {
+		return fmt.Errorf("upstream error: %d context_length_exceeded", resp.StatusCode)
+	}
+
 	// invalid_encrypted_content 与 context-window 超限均为确定性请求失败
 	// （shouldFailoverOpenAIPassthroughResponse 已保证不切号），客户端需要其
 	// error.code/param/message 做明确处理（如丢弃失效加密思考块或触发自动压缩）；

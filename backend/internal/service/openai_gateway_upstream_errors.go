@@ -671,6 +671,10 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		return nil, fmt.Errorf("upstream error: %d (passthrough rule matched) message=%s", resp.StatusCode, upstreamMsg)
 	}
 
+	if writeResponsesContextLimit413(c, account, resp.StatusCode, upstreamMsg, body) {
+		return nil, fmt.Errorf("upstream error: %d context_length_exceeded", resp.StatusCode)
+	}
+
 	// Check custom error codes
 	if !account.ShouldHandleErrorCode(resp.StatusCode) {
 		appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
