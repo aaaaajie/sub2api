@@ -3,12 +3,17 @@ package repository
 import (
 	"compress/gzip"
 	"crypto/rand"
+	"encoding/base64"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 func newGzipTestService(hosts ...string) *httpUpstreamService {
@@ -171,5 +176,53 @@ func TestUpstreamGzipHostAllowed(t *testing.T) {
 		if got := upstreamGzipHostAllowed(tt.host, patterns); got != tt.want {
 			t.Errorf("upstreamGzipHostAllowed(%q) = %v, want %v", tt.host, got, tt.want)
 		}
+	}
+}
+
+func TestGzipUpstreamRequestRejectionDoesNotReplay(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Header.Get("Content-Encoding") != "gzip" {
+			t.Error("missing gzip encoding")
+		}
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.WriteHeader(http.StatusUnsupportedMediaType)
+	}))
+	defer server.Close()
+	target, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := newGzipTestService(target.Hostname())
+	req, err := http.NewRequest(http.MethodPost, server.URL+"/zen/go/v1/chat/completions", strings.NewReader(gzipRepeatableJSON()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := svc.httpClientWithGzip(server.Client()).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusUnsupportedMediaType || calls.Load() != 1 {
+		t.Fatalf("status=%d calls=%d", resp.StatusCode, calls.Load())
+	}
+}
+
+func TestGzipUpstreamRequestInlineImage(t *testing.T) {
+	data := make([]byte, 1<<20)
+	if _, err := rand.Read(data); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"url":"data:image/png;base64,` + base64.StdEncoding.EncodeToString(data) + `"}`
+	req := newGzipJSONRequest(t, "opencode.ai", body)
+	req = req.WithContext(service.WithUpstreamImageHint(req.Context(), []byte(body)))
+	out := newGzipTestService("opencode.ai").gzipUpstreamRequestBody(req)
+	if out.ContentLength > req.ContentLength*8/10 {
+		t.Fatalf("expected at least 20%% savings, got %d of %d", out.ContentLength, req.ContentLength)
+	}
+	if gunzipTestBody(t, out.Body) != body {
+		t.Fatal("image JSON changed")
 	}
 }

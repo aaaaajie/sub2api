@@ -128,6 +128,9 @@ func TestOpenAIRequestBodyLimitFailover_ContextWindow413DoesNotSwitchAccounts(t 
 			var failoverErr *UpstreamFailoverError
 			require.False(t, errors.As(err, &failoverErr), "context-window failures are deterministic request errors")
 			require.True(t, c.Writer.Written())
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+			require.Equal(t, http.StatusRequestEntityTooLarge, c.GetInt(OpsUpstreamStatusCodeKey))
+			require.Equal(t, "context_length_exceeded", gjson.Get(rec.Body.String(), "error.code").String())
 			require.Contains(t, rec.Body.String(), "exceeds the context window")
 			require.True(t, body.closed)
 		})

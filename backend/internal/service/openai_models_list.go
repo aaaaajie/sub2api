@@ -359,8 +359,10 @@ func (s *OpenAIGatewayService) FetchPinnedOpenAIModelsList(ctx context.Context, 
 			}
 		}
 	}
-	if group.ModelAllowlistEnabled() || len(group.ModelAllowlist.Models) > 0 || group.ModelAllowlist.DefaultModel != "" {
-		models = selectModelCatalogEntries(byID, group.ModelAllowlist.OrderForListing(modelIDs))
+	filter := s.channelService.modelListingFilter(ctx, group.ID)
+	if filter != nil || group.ModelAllowlistEnabled() || len(group.ModelAllowlist.Models) > 0 {
+		modelIDs = group.ModelAllowlist.OrderForListing(modelIDs)
+		models = selectModelCatalogEntries(byID, filter.FilterIDs(modelIDs))
 	}
 	body, err := json.Marshal(struct {
 		Object string            `json:"object"`

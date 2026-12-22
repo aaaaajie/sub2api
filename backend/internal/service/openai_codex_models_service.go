@@ -158,6 +158,7 @@ func (s *OpenAIGatewayService) BuildGroupConfiguredCodexModelsManifest(
 		body,
 		nil,
 		group.ModelAllowlist,
+		s.channelService.modelListingFilter(ctx, group.ID),
 		false,
 	)
 	if err != nil {
@@ -203,6 +204,7 @@ func (s *OpenAIGatewayService) MergeGroupConfiguredCodexModels(
 		manifest.Body,
 		configuredModels,
 		group.ModelAllowlist,
+		s.channelService.modelListingFilter(ctx, group.ID),
 		group.CodexModelsManifestConfig.KeepHiddenAutoModes,
 	)
 	if err != nil {
@@ -1524,6 +1526,7 @@ func mergeConfiguredCodexModelsManifest(
 	body []byte,
 	configuredModels []string,
 	allowlist GroupModelAllowlist,
+	channelFilter ChannelModelFilter,
 	keepHiddenAutoModes bool,
 ) ([]byte, bool, error) {
 	var envelope map[string]json.RawMessage
@@ -1542,6 +1545,9 @@ func mergeConfiguredCodexModelsManifest(
 			selected[modelID] = struct{}{}
 		}
 	}
+	allowed := func(id string) bool {
+		return allowlist.AllowsListing(id) && (channelFilter == nil || channelFilter(id))
+	}
 	seen := make(map[string]struct{}, len(upstreamModels)+len(configuredModels))
 	merged := make([]json.RawMessage, 0, len(upstreamModels)+len(configuredModels))
 	changed := false
@@ -1550,7 +1556,7 @@ func mergeConfiguredCodexModelsManifest(
 			Slug string `json:"slug"`
 		}
 		if err := json.Unmarshal(rawModel, &descriptor); err != nil || strings.TrimSpace(descriptor.Slug) == "" {
-			if allowlist.Enabled {
+			if allowlist.Enabled || channelFilter != nil {
 				changed = true
 				continue
 			}
@@ -1562,7 +1568,7 @@ func mergeConfiguredCodexModelsManifest(
 			changed = true
 			continue
 		}
-		if !allowlist.AllowsListing(descriptor.Slug) {
+		if !allowed(descriptor.Slug) {
 			changed = true
 			continue
 		}
@@ -1596,7 +1602,7 @@ func mergeConfiguredCodexModelsManifest(
 		if isCodexDedicatedMediaModel(modelID) {
 			continue
 		}
-		if !allowlist.AllowsListing(modelID) {
+		if !allowed(modelID) {
 			continue
 		}
 		if strings.HasPrefix(modelID, codexAutoModelPrefix) {

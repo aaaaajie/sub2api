@@ -523,3 +523,22 @@ func TestForwardResponses_ChatFallbackRestoresReasoningFromCache(t *testing.T) {
 	// 明文 summary 的 item 被回写进缓存（自愈）。
 	require.Equal(t, "plain thinking", cache.snapshotSets()["item_plain"])
 }
+
+func TestResponsesChatFallbackOpenCodeContext413(t *testing.T) {
+	const payload = `{"error":{"code":"context_length_exceeded","message":"Your request is too large for this model. Please reduce the length of the messages or attachments, or run compaction."}}`
+	body := []byte(`{"model":"deepseek-v4.1-flash","input":"hello","stream":true}`)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/responses", bytes.NewReader(body))
+	upstream := &httpUpstreamRecorder{resp: &http.Response{StatusCode: http.StatusRequestEntityTooLarge, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(payload))}}
+	svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
+	account := forceChatResponsesFallbackAccount()
+	account.Platform = PlatformOpenCodeGo
+	_, err := svc.forwardResponsesViaRawChatCompletions(context.Background(), c, account, body, time.Now())
+	require.Error(t, err)
+	require.Equal(t, 413, c.GetInt(OpsUpstreamStatusCodeKey))
+	require.Equal(t, 400, rec.Code)
+	require.Equal(t, "invalid_request_error", gjson.Get(rec.Body.String(), "error.type").String())
+	require.Equal(t, "context_length_exceeded", gjson.Get(rec.Body.String(), "error.code").String())
+	require.Equal(t, gjson.Get(payload, "error.message").String(), gjson.Get(rec.Body.String(), "error.message").String())
+}
