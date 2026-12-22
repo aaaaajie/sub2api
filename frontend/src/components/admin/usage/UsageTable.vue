@@ -240,6 +240,10 @@
                 </div>
               </div>
             </div>
+            <div v-if="row.credit_cost > 0" class="mt-1 space-y-0.5 text-[11px] leading-4 tabular-nums">
+              <p class="text-emerald-700 dark:text-emerald-400">{{ t('benefits.creditCost') }} ${{ row.credit_cost.toFixed(8) }}</p>
+              <p class="text-gray-500 dark:text-dark-300">{{ t('benefits.balanceCost') }} ${{ row.balance_cost.toFixed(8) }}</p>
+            </div>
             <div v-if="showAccountBilling && row.account_rate_multiplier != null" class="mt-0.5 text-[11px] text-orange-500 dark:text-orange-400">
               A ${{ accountBilled(row).toFixed(6) }}
             </div>
@@ -535,6 +539,12 @@
             <span class="text-gray-400">{{ t('usage.userBilled') }}</span>
             <span class="font-semibold text-green-400">${{ tooltipData?.actual_cost?.toFixed(8) || '0.00000000' }}</span>
           </div>
+          <template v-if="tooltipData?.credit_cost">
+            <div v-for="(item, i) in tooltipData.credit_deductions" :key="i" class="flex justify-between gap-3 text-emerald-300">
+              <span class="break-all">{{ item.name }}</span><span>−${{ item.amount.toFixed(8) }}</span>
+            </div>
+            <div class="flex justify-between gap-3"><span>{{ t('benefits.balanceCost') }}</span><span>${{ tooltipData.balance_cost?.toFixed(8) }}</span></div>
+          </template>
           <!-- Account billing (separated from user billing) -->
           <template v-if="showAccountBilling">
             <div class="flex items-center justify-between gap-6 border-t border-gray-700 pt-1.5">

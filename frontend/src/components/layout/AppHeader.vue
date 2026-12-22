@@ -338,10 +338,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, useId, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, useId } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -368,7 +369,7 @@ const user = computed(() => authStore.user)
 const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 const isDark = ref(document.documentElement.classList.contains('dark'))
-const balanceHidden = ref(false)
+const { balanceHidden, toggleBalanceVisibility } = useBalanceVisibility()
 const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
@@ -384,27 +385,10 @@ const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
 const totalBalance = computed(() => availableBalance.value + frozenBalance.value)
-const balanceVisibilityStorageKey = computed(() => user.value ? `sub2api:balance-hidden:${user.value.id}` : '')
 const balanceAvailableText = computed(() => t('common.availableBalance') === 'common.availableBalance' ? '可用余额' : t('common.availableBalance'))
 const balanceFrozenText = computed(() => t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'))
 const balanceTotalText = computed(() => t('common.totalBalance') === 'common.totalBalance' ? '总余额' : t('common.totalBalance'))
 const balanceFrozenLabel = computed(() => `${balanceFrozenText.value} ${formatBalanceMoney(frozenBalance.value)}`)
-
-watch(
-  balanceVisibilityStorageKey,
-  (key) => {
-    if (!key) {
-      balanceHidden.value = false
-      return
-    }
-    try {
-      balanceHidden.value = localStorage.getItem(key) === 'true'
-    } catch {
-      balanceHidden.value = false
-    }
-  },
-  { immediate: true }
-)
 
 // 只在标准模式的管理员下显示新手引导按钮
 const showOnboardingButton = computed(() => {
@@ -510,17 +494,6 @@ function formatHeaderMoney(value: number) {
 
 function formatBalanceMoney(value: number) {
   return balanceHidden.value ? '$••••' : formatHeaderMoney(value)
-}
-
-function toggleBalanceVisibility() {
-  balanceHidden.value = !balanceHidden.value
-  const key = balanceVisibilityStorageKey.value
-  if (!key) return
-  try {
-    localStorage.setItem(key, String(balanceHidden.value))
-  } catch {
-    // Keep the current page toggle usable if browser storage is unavailable.
-  }
 }
 
 function handleClickOutside(event: MouseEvent) {

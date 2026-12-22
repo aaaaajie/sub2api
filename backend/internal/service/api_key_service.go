@@ -298,6 +298,7 @@ type RateLimitCacheInvalidator interface {
 }
 
 type APIKeyService struct {
+	credits                   *CreditService
 	apiKeyRepo                APIKeyRepository
 	userRepo                  UserRepository
 	groupRepo                 GroupRepository

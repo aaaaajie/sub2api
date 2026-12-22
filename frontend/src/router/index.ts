@@ -632,6 +632,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/benefits',
+    name: 'AdminBenefits',
+    component: () => import('@/views/admin/BenefitsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Credit benefits',
+      titleKey: 'benefits.title',
+      descriptionKey: 'benefits.description'
+    }
+  },
+  {
     path: '/admin/campaigns',
     name: 'AdminCampaigns',
     component: () => import('@/views/admin/CampaignsView.vue'),

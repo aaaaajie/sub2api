@@ -682,6 +682,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	}
 
 	// 2. Re-check billing eligibility after wait
+	apiKey = apiKey.ForCreditModel(reqModel)
 	if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, service.QuotaPlatform(c.Request.Context(), apiKey)); err != nil {
 		reqLog.Info("openai.billing_eligibility_check_failed", zap.Error(err))
 		status, code, message, retryAfter := billingErrorDetails(err)
@@ -1575,6 +1576,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		defer userReleaseFunc()
 	}
 
+	apiKey = apiKey.ForCreditModel(reqModel)
 	if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, service.QuotaPlatform(c.Request.Context(), apiKey)); err != nil {
 		reqLog.Info("openai_messages.billing_eligibility_check_failed", zap.Error(err))
 		status, code, message, retryAfter := billingErrorDetails(err)
@@ -2775,7 +2777,7 @@ type openAIWSTurnBillingAPIKeys struct {
 func (k *openAIWSTurnBillingAPIKeys) begin(ctx context.Context, apiKeyService *service.APIKeyService, turn int, conn *service.APIKey) context.Context {
 	turnKey := conn
 	if turn > 1 && apiKeyService != nil {
-		turnKey = refreshOpenAIWSTurnBillingAPIKey(ctx, apiKeyService, conn)
+		turnKey = refreshOpenAIWSTurnBillingAPIKey(ctx, apiKeyService, k.forTurn(turn, conn))
 	}
 	k.set(turn, turnKey)
 	return withOpenAIWSTurnBillingGroup(ctx, turnKey)
@@ -3159,6 +3161,16 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		middleware2.MarkIngressRejected(c, middleware2.IngressRejectConflictingRequestFields)
 		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, fmt.Sprintf("response.create payload declares field %.64q more than once", field))
 		return
+	}
+	// The first response.create may arrive after midnight or a grant change.
+	// The handshake alone cannot determine the first turn's benefits.
+	if h.apiKeyService != nil {
+		firstKey, creditErr := h.apiKeyService.LoadCredit(ctx, apiKey)
+		if creditErr != nil {
+			closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "billing check failed")
+			return
+		}
+		apiKey = firstKey.ForCreditModel(reqModel)
 	}
 	// Keep the client model in the frame for admission, response identity and usage.
 	// Apply the resolved upstream model through MapRequestModel on every turn.
@@ -3735,6 +3747,17 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					middleware2.MarkIngressRejected(c, middleware2.IngressRejectConflictingRequestFields)
 					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, fmt.Sprintf("websocket request payload declares field %.64q more than once", field), nil)
 				}
+				if subscription == nil && h.apiKeyService != nil && h.billingCacheService != nil {
+					next, creditErr := h.apiKeyService.LoadCredit(wsAttemptCtx, apiKey)
+					if creditErr != nil {
+						return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "billing check failed", creditErr)
+					}
+					next = next.ForCreditModel(model)
+					if err := h.billingCacheService.CheckTurnBalance(wsAttemptCtx, next); err != nil {
+						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "billing check failed", err)
+					}
+					turnBillingAPIKeys.set(turn, next)
+				}
 				if decision := h.checkSecurityAuditStage(c, reqLog, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, model, payload, "subsequent_turn"); decision != nil && !decision.AllowNextStage {
 					writeSecurityAuditWSError(ctx, wsConn, decision)
 					return service.NewOpenAIWSClientCloseError(securityAuditWSCloseStatus(decision), securityAuditWSCloseReason(decision), nil)
@@ -3899,7 +3922,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					if err := h.gatewayService.RecordUsage(taskCtx, &service.OpenAIRecordUsageInput{
 						Result:             result,
 						APIKey:             turnBillingAPIKey,
-						User:               apiKey.User,
+						User:               turnBillingAPIKey.User,
 						Account:            account,
 						Subscription:       subscription,
 						InboundEndpoint:    inboundEndpoint,

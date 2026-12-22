@@ -178,8 +178,12 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		}
 	}
 
-	if cmd.BalanceCost > 0 {
-		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
+	cash, err := applyCredit(ctx, tx, cmd, result)
+	if err != nil {
+		return err
+	}
+	if cash > 0 {
+		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cash)
 		if err != nil {
 			return err
 		}

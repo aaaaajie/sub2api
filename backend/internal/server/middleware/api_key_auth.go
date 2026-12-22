@@ -272,8 +272,14 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 					return
 				}
 			} else {
-				// 非订阅模式 或 订阅模式但 subscriptionService 未注入：回退到余额检查
-				if !isModelCatalogRead(c.Request.Method, c.Request.URL.Path) && apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+				if creditModelEndpoint(c) {
+					apiKey, err = apiKeyService.LoadCredit(c.Request.Context(), apiKey)
+					if err != nil {
+						AbortWithError(c, 503, "BILLING_UNAVAILABLE", "Unable to check credits")
+						return
+					}
+				}
+				if !isModelCatalogRead(c.Request.Method, c.Request.URL.Path) && apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) && !apiKey.HasCreditCandidate() {
 					AbortWithError(c, 403, "INSUFFICIENT_BALANCE", "Insufficient account balance")
 					return
 				}
@@ -495,5 +501,27 @@ func abortIfAPIKeyLookupClientGone(c *gin.Context, err error) bool {
 		return true
 	}
 	logger.FromContext(ctx).Warn("api key lookup failed", zap.Error(err))
+	return false
+}
+
+// Only routes with a model-aware billing check may admit zero-balance keys.
+func creditModelEndpoint(c *gin.Context) bool {
+	path := c.FullPath()
+	if c.Request.Method == http.MethodGet {
+		return strings.HasSuffix(path, "/responses")
+	}
+	if c.Request.Method != http.MethodPost {
+		return false
+	}
+	for _, suffix := range []string{
+		"/messages", "/messages/count_tokens", "/chat/completions", "/responses", "/responses/*subpath",
+		"/images/generations", "/images/edits", "/embeddings", "/alpha/search", "/models/*modelAction",
+		"/interactions", "/systemone", "/web_search", "/x_search",
+		"/videos", "/videos/generations", "/videos/edits", "/videos/extensions",
+	} {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
 	return false
 }

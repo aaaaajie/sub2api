@@ -76,6 +76,12 @@ func RegisterAdminRoutes(
 		// 优惠码管理
 		registerPromoCodeRoutes(admin, h)
 		registerCampaignRoutes(admin, h)
+		benefits := admin.Group("/benefits", h.Credit.RequireAdminSession)
+		benefits.GET("", h.Credit.List)
+		benefits.POST("", h.Credit.Save)
+		benefits.PUT("/:id", h.Credit.Save)
+		benefits.GET("/:id/members", h.Credit.Members)
+		benefits.PUT("/:id/members", h.Credit.SetMembers)
 
 		// 系统设置
 		registerSettingsRoutes(admin, h, stepUpAuth)

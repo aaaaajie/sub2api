@@ -48,7 +48,14 @@ func (r *usageLogRepository) GetByID(ctx context.Context, id int64) (log *servic
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	return log, nil
+	if err = rows.Close(); err != nil {
+		return nil, err
+	}
+	batch := []service.UsageLog{*log}
+	if err = r.loadCreditDeductions(ctx, batch); err != nil {
+		return nil, err
+	}
+	return &batch[0], nil
 }
 
 func (r *usageLogRepository) ListByUser(ctx context.Context, userID int64, params pagination.PaginationParams) ([]service.UsageLog, *pagination.PaginationResult, error) {
@@ -343,6 +350,9 @@ func (r *usageLogRepository) hydrateUsageLogAssociations(ctx context.Context, lo
 		return nil
 	}
 
+	if err := r.loadCreditDeductions(ctx, logs); err != nil {
+		return err
+	}
 	ids := collectUsageLogIDs(logs)
 	users, err := r.loadUsers(ctx, ids.userIDs)
 	if err != nil {

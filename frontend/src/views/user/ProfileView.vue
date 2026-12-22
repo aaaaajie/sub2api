@@ -2,6 +2,7 @@
   <AppLayout>
     <div data-testid="profile-shell" class="profile-settings">
       <ProfileInfoCard :user="user" :oidc-provider-name="oidcOAuthProviderName" />
+      <BenefitSummary />
       <div v-if="profileError" class="profile-feedback" role="alert">
         {{ t('profile.settings.profileError') }}
         <button type="button" class="underline underline-offset-4" @click="refreshProfile">{{ t('common.tryAgain') }}</button>
@@ -59,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import BenefitSummary from '@/components/user/BenefitSummary.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'

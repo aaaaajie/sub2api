@@ -77,6 +77,7 @@ describe('ProfileView', () => {
     return mount(ProfileView, {
       global: { stubs: {
         AppLayout: { template: '<div><slot /></div>' },
+        BenefitSummary: true,
         ProfileInfoCard: { template: '<div data-testid="summary" />' },
         ProfileIdentityBindingsSection: { template: '<div data-testid="bindings" />' },
         ProfileBalanceNotifyCard: { template: '<div data-testid="notifications" />' },

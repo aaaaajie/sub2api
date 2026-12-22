@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -106,13 +107,20 @@ func ApplyLegacyRequestFields(requestType RequestType, fallbackStream bool, fall
 	}
 }
 
+type CreditDeduction struct {
+	Name   string  `json:"name"`
+	Amount float64 `json:"amount"`
+}
+
 type UsageLog struct {
-	ID        int64
-	UserID    int64
-	APIKeyID  int64
-	AccountID int64
-	RequestID string
-	Model     string
+	CreditCost       float64
+	CreditDeductions []CreditDeduction
+	ID               int64
+	UserID           int64
+	APIKeyID         int64
+	AccountID        int64
+	RequestID        string
+	Model            string
 	// RequestedModel is the client-requested model name recorded for stable user/admin display.
 	// Empty should be treated as Model for backward compatibility with historical rows.
 	RequestedModel string
@@ -245,4 +253,11 @@ func (u *UsageLog) SyncRequestTypeAndLegacyFields() {
 	requestType := u.EffectiveRequestType()
 	u.RequestType = requestType
 	u.Stream, u.OpenAIWSMode = ApplyLegacyRequestFields(requestType, u.Stream, u.OpenAIWSMode)
+}
+
+func (l *UsageLog) ChargedBalance() float64 {
+	if l.SubscriptionID != nil || l.BillingType != BillingTypeBalance {
+		return 0
+	}
+	return math.Max(0, QuantizeUsageBillingAmount(QuantizeUsageBillingAmount(l.ActualCost)-l.CreditCost))
 }
