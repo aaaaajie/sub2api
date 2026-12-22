@@ -414,6 +414,9 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 		cmd.SubscriptionCost = p.Cost.ActualCost
 	} else if p.Cost.ActualCost > 0 {
 		cmd.BalanceCost = p.Cost.ActualCost
+		if p.APIKey.ModelCredit() > 0 {
+			cmd.Credit = p.APIKey.credit
+		}
 	}
 
 	if p.shouldDeductAPIKeyQuota() {
@@ -442,6 +445,9 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		p.DeductionKey = balanceNotifyDeductionKey(cmd.APIKeyID, cmd.RequestID)
 	}
 	if cmd == nil || cmd.RequestID == "" || repo == nil {
+		if p != nil && p.APIKey.ModelCredit() > 0 {
+			return false, ErrBillingServiceUnavailable
+		}
 		if p.SimpleModeKeyRateLimitOnly {
 			return false, ErrSimpleModeKeyRateLimitBillingUnavailable
 		}
@@ -496,12 +502,19 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 		return
 	}
 
+	balanceParams := p
+	if result != nil && result.CreditCost > 0 {
+		copyParams, copyCost := *p, *p.Cost
+		copyCost.ActualCost = decimal.NewFromFloat(QuantizeUsageBillingAmount(p.Cost.ActualCost)).Sub(decimal.NewFromFloat(result.CreditCost)).InexactFloat64()
+		copyParams.Cost = &copyCost
+		balanceParams = &copyParams
+	}
 	if p.IsSubscriptionBill {
 		if p.Cost.ActualCost > 0 && p.User != nil && p.APIKey != nil && p.APIKey.GroupID != nil {
 			deps.billingCacheService.QueueUpdateSubscriptionUsage(p.User.ID, *p.APIKey.GroupID, p.Cost.ActualCost)
 		}
-	} else if p.Cost.ActualCost > 0 && p.User != nil {
-		syncBalanceCacheAfterDeduction(ctx, p, deps, result)
+	} else if balanceParams.Cost.ActualCost > 0 && p.User != nil {
+		syncBalanceCacheAfterDeduction(ctx, balanceParams, deps, result)
 	}
 
 	if p.Cost.ActualCost > 0 && p.APIKey != nil && p.APIKey.HasRateLimits() && deps.billingCacheService != nil {
@@ -524,7 +537,7 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 	}
 
 	if deps.balanceNotifyService != nil {
-		deps.balanceNotifyService.submitUsageNotifications(p, deps, result)
+		deps.balanceNotifyService.submitUsageNotifications(balanceParams, deps, result)
 	}
 }
 

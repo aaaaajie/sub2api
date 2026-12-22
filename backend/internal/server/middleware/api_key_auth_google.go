@@ -206,7 +206,14 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 
 			c.Set(string(ContextKeySubscription), subscription)
 		} else {
-			if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+			if creditModelEndpoint(c) {
+				apiKey, err = apiKeyService.LoadCredit(c.Request.Context(), apiKey)
+				if err != nil {
+					abortWithGoogleError(c, 503, "Unable to check credits")
+					return
+				}
+			}
+			if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) && !apiKey.HasCreditCandidate() {
 				abortWithGoogleError(c, 403, "Insufficient account balance")
 				return
 			}

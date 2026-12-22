@@ -42,6 +42,7 @@ func RegisterUserRoutes(
 			user.PUT("/aff/guide", h.User.AdvanceAffiliateGuide)
 			user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
 			user.GET("/campaigns", h.Campaign.Overview)
+			user.GET("/benefits", h.Credit.Overview)
 			user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
 			user.POST("/account-bindings/email", h.User.BindEmailIdentity)
 			user.DELETE("/account-bindings/:provider", h.User.UnbindIdentity)

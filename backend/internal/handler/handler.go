@@ -52,6 +52,7 @@ type Handlers struct {
 	Auth             *AuthHandler
 	User             *UserHandler
 	Campaign         *CampaignHandler
+	Credit           *CreditHandler
 	MCPOAuth         *MCPOAuthHandler
 	APIKey           *APIKeyHandler
 	Usage            *UsageHandler

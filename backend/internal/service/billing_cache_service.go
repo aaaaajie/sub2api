@@ -763,7 +763,7 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 			return err
 		}
 	} else {
-		if err := s.checkBalanceEligibility(ctx, user.ID); err != nil {
+		if err := s.checkModelBalance(ctx, apiKey, user.ID); err != nil {
 			return err
 		}
 	}
@@ -814,7 +814,7 @@ func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User
 			return nil, ErrInsufficientBalance
 		}
 	}
-	res, err := s.reserveInflight(ctx, user, group, subscription, amount, false, false)
+	res, err := s.reserveInflight(ctx, user, group, subscription, amount, false, false, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -1021,8 +1021,19 @@ func (s *BillingCacheService) balanceBelowEligibilityThreshold(balance float64) 
 	return minimumReserve > 0 && balance < minimumReserve
 }
 
-// checkBalanceEligibility 检查余额模式资格
-func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, userID int64) error {
+// A matching grant covers a zero balance, but never debt. Reject if either
+// the request snapshot or the post-wait balance is already insufficient.
+func (s *BillingCacheService) checkModelBalance(ctx context.Context, key *APIKey, userID int64) error {
+	hasCredit := key.ModelCredit() > 0 && key.UserID == userID
+	insufficient := func(balance float64) bool {
+		if hasCredit {
+			return balance < 0
+		}
+		return s.balanceBelowEligibilityThreshold(balance)
+	}
+	if key != nil && key.credit != nil && insufficient(key.credit.Balance) {
+		return ErrInsufficientBalance
+	}
 	balance, err := s.GetUserBalance(ctx, userID)
 	if err != nil {
 		if s.circuitBreaker != nil {
@@ -1035,7 +1046,7 @@ func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, userI
 		s.circuitBreaker.OnSuccess()
 	}
 
-	if s.balanceBelowEligibilityThreshold(balance) {
+	if insufficient(balance) {
 		return ErrInsufficientBalance
 	}
 

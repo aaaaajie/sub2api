@@ -1856,6 +1856,9 @@ export type ImageSizeSource = 'output' | 'input' | 'default' | 'legacy'
 export type ImageSizeBreakdown = Record<string, number>
 
 export interface UsageLog {
+  credit_cost?: number
+  balance_cost?: number
+  credit_deductions?: { name: string, amount: number }[]
   id: number
   user_id: number
   api_key_id: number

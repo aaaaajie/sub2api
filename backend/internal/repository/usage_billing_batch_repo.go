@@ -340,6 +340,21 @@ func applyUsageBillingBatchSubscriptions(ctx context.Context, tx *sql.Tx, cmds [
 }
 
 func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64, cmds []*service.UsageBillingCommand, applied []bool, outcomes []service.UsageBillingBatchOutcome) error {
+	cashCmds := make([]*service.UsageBillingCommand, len(cmds))
+	for i, cmd := range cmds {
+		cashCmds[i] = cmd
+		if !applied[i] || cmd.Credit == nil {
+			continue
+		}
+		cash, err := applyCredit(ctx, tx, cmd, outcomes[i].Result)
+		if err != nil {
+			return err
+		}
+		copyCmd := *cmd
+		copyCmd.BalanceCost = cash
+		cashCmds[i] = &copyCmd
+	}
+	cmds = cashCmds
 	groups, _ := groupUsageBillingAmounts(cmds, applied, func(cmd *service.UsageBillingCommand) (int64, float64, bool) {
 		return userID, cmd.BalanceCost, true
 	})

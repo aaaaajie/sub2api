@@ -17,6 +17,7 @@ var ErrUsageBillingRequestConflict = errors.New("usage billing request fingerpri
 
 // UsageBillingCommand describes one billable request that must be applied at most once.
 type UsageBillingCommand struct {
+	Credit             *CreditSnapshot
 	RequestID          string
 	APIKeyID           int64
 	RequestFingerprint string
@@ -168,6 +169,7 @@ type AccountQuotaState struct {
 }
 
 type UsageBillingApplyResult struct {
+	CreditCost           float64
 	Applied              bool
 	APIKeyQuotaExhausted bool
 	NewBalance           *float64           // post-deduction balance (nil = no balance deduction)

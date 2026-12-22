@@ -145,6 +145,23 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('shows the credit and balance portions of the actual cost', async () => {
+    const row = { ...baseImageRow, credit_cost: 0.3, balance_cost: 0.1, credit_deductions: [{ name: 'Daily Sol', amount: 0.3 }] }
+    const wrapper = mount(UsageTable, {
+      props: { data: [row], loading: false, columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      expect(wrapper.text()).toContain('$0.30000000')
+      expect(wrapper.text()).toContain('$0.10000000')
+      await wrapper.findAll('.group.relative').at(-1)!.trigger('mouseenter')
+      await nextTick()
+      expect(wrapper.get('.fixed').text()).toContain('Daily Sol')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('shows the two OpenAI cache-write buckets without Anthropic lifetime labels', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_creation_tokens: 2399, cache_creation_30m_tokens: 9, cache_creation_12h_tokens: 2390 }
     const wrapper = mount(UsageTable, {
