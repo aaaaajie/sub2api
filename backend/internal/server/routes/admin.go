@@ -321,6 +321,8 @@ func registerUserMailRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 }
 
 func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	admin.POST("/secai/balance-transfers/recipient", h.Admin.User.CheckSecAIRecipient)
+	admin.POST("/secai/balance-transfers", h.Admin.User.CreditSecAITransfer)
 	users := admin.Group("/users")
 	{
 		users.GET("", h.Admin.User.List)
