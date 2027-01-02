@@ -105,6 +105,16 @@ func TestScopedAdminPolicyValidationAndGlobalIsolation(t *testing.T) {
 	require.False(t, RouteAllowed(p, "PUT", "/api/v1/admin/users/:id"))
 	require.False(t, RouteAllowed(p, "POST", "/api/v1/admin/users/:id/balance"))
 	require.False(t, RouteAllowed(p, "GET", "/api/v1/admin/accounts/:id"))
+	transfer := Policy{GlobalPermissions: []string{"secai.transfers.credit"}}
+	require.NoError(t, ValidatePolicy(transfer))
+	require.True(t, RouteAllowed(transfer, "POST", "/api/v1/admin/secai/balance-transfers/recipient"))
+	require.True(t, RouteAllowed(transfer, "POST", "/api/v1/admin/secai/balance-transfers"))
+	require.False(t, RouteAllowed(p, "POST", "/api/v1/admin/secai/balance-transfers"))
+	require.False(t, RouteAllowed(transfer, "GET", "/api/v1/admin/users/:id"))
+	require.False(t, RouteAllowed(transfer, "POST", "/api/v1/admin/redeem-codes/create-and-redeem"))
+	require.False(t, RouteAllowed(transfer, "POST", "/api/v1/admin/redeem-codes/generate"))
+	require.False(t, RouteAllowed(transfer, "POST", "/api/v1/admin/users/:id/balance"))
+	require.False(t, RouteAllowed(transfer, "DELETE", "/api/v1/admin/redeem-codes/:id"))
 	all := Policy{}
 	for _, perm := range PermissionCatalog() {
 		if perm.Scope == "global" {
